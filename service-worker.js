@@ -1,5 +1,10 @@
-const CACHE='checkout-luiza-v2';
-const FILES=['./','./index.html','./assets/css/style.css','./assets/js/app.js','./manifest.webmanifest','./assets/icons/icon-192.png','./assets/icons/icon-512.png'];
+const CACHE='checkout-luiza-v3';
+const FILES=[
+  './','./index.html','./assets/css/style.css',
+  './assets/js/records.js','./assets/js/app.js','./assets/js/progress.js','./assets/js/export-xlsx.js',
+  './assets/vendor/xlsx.mini.min.js',
+  './manifest.webmanifest','./assets/icons/icon-192.png','./assets/icons/icon-512.png'
+];
 
 self.addEventListener('install',event=>{
   self.skipWaiting();

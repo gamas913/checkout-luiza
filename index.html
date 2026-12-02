@@ -25,9 +25,10 @@
   </div>
 </header>
 
-<nav class="tabs">
-  <button type="button" class="tab-btn active" data-tab="form">Novo checkout</button>
-  <button type="button" class="tab-btn" data-tab="history">Histórico</button>
+<nav class="tabs" role="tablist">
+  <button type="button" class="tab-btn active" data-tab="form" role="tab" aria-selected="true">Novo checkout</button>
+  <button type="button" class="tab-btn" data-tab="history" role="tab" aria-selected="false">Histórico</button>
+  <button type="button" class="tab-btn" data-tab="progress" role="tab" aria-selected="false">Progresso</button>
 </nav>
 
 <div class="wrap">
@@ -184,11 +185,92 @@
   <!-- ===================== HISTORY VIEW ===================== -->
   <div id="view-history" class="view" hidden>
     <div class="card stats-card" id="stats-summary"></div>
-    <div class="backup-actions"><button type="button" id="export-json" class="btn-add">Exportar histórico</button><button type="button" id="clear-all" class="btn-danger">Apagar todos os dados</button></div><div id="history-list"></div>
+    <div class="backup-actions"><button type="button" id="export-json" class="btn-add">Exportar histórico</button><button type="button" class="btn-add js-export-xlsx" data-status="history-xlsx-status">Exportar para Excel (.xlsx)</button><button type="button" id="clear-all" class="btn-danger">Apagar todos os dados</button></div>
+    <span class="load-status xlsx-status" id="history-xlsx-status" role="status"></span>
+    <div id="history-list"></div>
+  </div>
+
+  <!-- ===================== PROGRESS VIEW ===================== -->
+  <div id="view-progress" class="view" hidden>
+
+    <div class="card period-card">
+      <h2>Período</h2>
+      <div class="period-chips" id="period-chips" role="radiogroup" aria-label="Período analisado">
+        <button type="button" class="chip" data-period="7d" role="radio" aria-checked="false">Últimos 7 dias</button>
+        <button type="button" class="chip selected" data-period="30d" role="radio" aria-checked="true">Últimos 30 dias</button>
+        <button type="button" class="chip" data-period="month" role="radio" aria-checked="false">Este mês</button>
+        <button type="button" class="chip" data-period="prev-month" role="radio" aria-checked="false">Mês anterior</button>
+        <button type="button" class="chip" data-period="all" role="radio" aria-checked="false">Todo o período</button>
+        <button type="button" class="chip" data-period="custom" role="radio" aria-checked="false">Personalizado</button>
+      </div>
+      <div class="period-custom" id="period-custom" hidden>
+        <label>De <input type="date" id="period-start"></label>
+        <label>até <input type="date" id="period-end"></label>
+      </div>
+      <p class="period-summary" id="period-summary" aria-live="polite"></p>
+    </div>
+
+    <div id="progress-empty" class="card" hidden></div>
+
+    <div id="progress-content">
+      <section class="card">
+        <h2><span class="step">01</span> Visão geral</h2>
+        <div class="kpi-grid" id="kpi-grid"></div>
+      </section>
+
+      <section class="card">
+        <h2><span class="step">02</span> Evolução</h2>
+        <p class="hint" id="evolution-hint"></p>
+        <div class="chart-block">
+          <h3>Nota do dia</h3>
+          <p class="chart-sub" id="chart-rating-sub"></p>
+          <div class="chart" id="chart-rating"></div>
+        </div>
+        <div class="chart-block">
+          <h3>Planejado × realizado</h3>
+          <p class="chart-sub" id="chart-hours-sub"></p>
+          <div class="chart" id="chart-hours"></div>
+        </div>
+        <div class="chart-block">
+          <h3>Produtividade</h3>
+          <p class="chart-sub" id="chart-productivity-sub"></p>
+          <div class="chart" id="chart-productivity"></div>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2><span class="step">03</span> Tempo por projeto</h2>
+        <div id="projects-breakdown"></div>
+      </section>
+
+      <section class="card">
+        <h2><span class="step">04</span> Comportamento</h2>
+        <div class="insight-block" id="insight-distractions"></div>
+        <div class="insight-block" id="insight-reasons"></div>
+        <div class="insight-block" id="insight-avoided"></div>
+        <div class="insight-block" id="insight-stalled"></div>
+        <div class="insight-block" id="insight-reflection"></div>
+      </section>
+
+      <section class="card">
+        <h2><span class="step">05</span> Vitórias e melhorias</h2>
+        <div id="wins-block"></div>
+      </section>
+    </div>
+
+    <section class="card export-card">
+      <h2><span class="step">↓</span> Levar para o Excel</h2>
+      <p class="hint" id="xlsx-hint">A planilha inclui todo o histórico de checkouts — não só o período filtrado — em três abas: resumo diário, projetos e indicadores.</p>
+      <button type="button" class="btn-export js-export-xlsx" data-status="progress-xlsx-status">Exportar para Excel (.xlsx)</button>
+      <span class="load-status xlsx-status" id="progress-xlsx-status" role="status"></span>
+    </section>
   </div>
 
 </div>
 
+<script src="assets/js/records.js" defer></script>
 <script src="assets/js/app.js" defer></script>
+<script src="assets/js/progress.js" defer></script>
+<script src="assets/js/export-xlsx.js" defer></script>
 </body>
 </html>

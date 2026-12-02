@@ -29,6 +29,7 @@
   <button type="button" class="tab-btn active" data-tab="form" role="tab" aria-selected="true"><svg class="tab-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h8"/><path d="M15.5 4.5a2.12 2.12 0 0 1 3 3L8 18l-4 1 1-4z"/></svg><span>Novo checkout</span></button>
   <button type="button" class="tab-btn" data-tab="history" role="tab" aria-selected="false"><svg class="tab-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg><span>Histórico</span></button>
   <button type="button" class="tab-btn" data-tab="progress" role="tab" aria-selected="false"><svg class="tab-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 16.5l5-5 3.5 3L20 7"/><path d="M15 7h5v5"/></svg><span>Progresso</span></button>
+  <button type="button" class="tab-btn" data-tab="projects" role="tab" aria-selected="false"><svg class="tab-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 7.5a2 2 0 0 1 2-2h3.6l2 2.2h7.4a2 2 0 0 1 2 2v7.8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/><path d="M3.5 10.5h17"/></svg><span>Projetos</span></button>
 </nav>
 
 <div class="wrap">
@@ -260,17 +261,23 @@
 
     <section class="card export-card">
       <h2>Levar para o Excel</h2>
-      <p class="hint" id="xlsx-hint">A planilha inclui todo o histórico de checkouts — não só o período filtrado — em três abas: resumo diário, projetos e indicadores.</p>
+      <p class="hint" id="xlsx-hint">A planilha inclui todo o histórico — não só o período filtrado: resumo diário, projetos por dia e indicadores, mais o cadastro de projetos, as tarefas e os marcos e bloqueios.</p>
       <button type="button" class="btn-export js-export-xlsx" data-status="progress-xlsx-status">Exportar para Excel (.xlsx)</button>
       <span class="load-status xlsx-status" id="progress-xlsx-status" role="status"></span>
     </section>
   </div>
 
+  <!-- ===================== PROJECTS VIEW ===================== -->
+  <!-- Conteúdo desenhado por assets/js/projects-ui.js -->
+  <div id="view-projects" class="view" hidden></div>
+
 </div>
 
 <script src="assets/js/records.js" defer></script>
+<script src="assets/js/projects.js" defer></script>
 <script src="assets/js/app.js" defer></script>
 <script src="assets/js/progress.js" defer></script>
 <script src="assets/js/export-xlsx.js" defer></script>
+<script src="assets/js/projects-ui.js" defer></script>
 </body>
 </html>

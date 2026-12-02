@@ -14,8 +14,27 @@
 <meta name="apple-mobile-web-app-title" content="Checkout Luiza">
 <link rel="apple-touch-icon" href="assets/icons/icon-192.png">
 <link rel="icon" href="assets/icons/icon-192.png" type="image/png">
+<!-- Com o bloqueio ativado, o conteúdo fica escondido desde o primeiro instante (lock.js decide o resto). -->
+<script>try{if(localStorage.getItem('checkout-lock'))document.documentElement.classList.add('is-locked');}catch(e){}</script>
 </head>
 <body>
+
+<div id="lock-screen" class="lock-screen" role="dialog" aria-modal="true" aria-labelledby="lock-title">
+  <div class="lock-card">
+    <svg class="lock-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/></svg>
+    <p class="lock-kicker">Checkout diário de Luiza</p>
+    <h1 id="lock-title">App bloqueado</h1>
+    <p class="lock-text" id="lock-text">Use a digital, o rosto ou o PIN do celular para abrir.</p>
+    <button type="button" class="btn-save" id="lock-bio">Desbloquear com biometria</button>
+    <button type="button" class="link-btn lock-link" id="lock-show-code">Usar código de acesso</button>
+    <form id="lock-code-form" class="lock-form" hidden>
+      <label class="sr-only" for="lock-code">Código de acesso</label>
+      <input type="password" id="lock-code" autocomplete="off" placeholder="Código de acesso">
+      <button type="submit" class="btn-save">Entrar</button>
+    </form>
+    <p class="lock-msg" id="lock-msg" role="alert"></p>
+  </div>
+</div>
 
 <header class="hero">
   <div class="hero-inner">
@@ -44,6 +63,7 @@
         <label class="btn-add file-btn">Restaurar backup<input type="file" id="import-backup" accept="application/json" hidden></label>
       </div>
       <span class="load-status" id="backup-status"></span>
+      <div id="lock-settings" class="lock-settings"></div>
     </div>
 
     <div class="card date-card">
@@ -273,6 +293,7 @@
 
 </div>
 
+<script src="assets/js/lock.js" defer></script>
 <script src="assets/js/records.js" defer></script>
 <script src="assets/js/projects.js" defer></script>
 <script src="assets/js/app.js" defer></script>

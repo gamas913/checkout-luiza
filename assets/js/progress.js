@@ -116,14 +116,18 @@
     m.complianceDays = both.length;
     m.compliance = both.length ? sum(both, function(e){ return e.actual; }) / sum(both, function(e){ return e.planned; }) : null;
 
-    // projetos (agrupados pelo nome, sem diferenciar maiúsculas/minúsculas)
+    // projetos: agrupados pelo cadastro da aba Projetos (o que inclui nomes antigos
+    // de projetos renomeados); sem cadastro, pelo nome sem diferenciar maiúsculas/minúsculas
     var proj = {};
+    var PM = window.ProjectManager;
     list.forEach(function(e){
       e.projects.forEach(function(p){
         if(!p.name && p.hours === null) return;
-        var key = p.name ? p.key : '__sem_nome__';
+        var entity = p.name && PM ? PM.resolveName(p.name) : null;
+        var key = entity && entity.id ? 'id:' + entity.id : (p.name ? p.key : '__sem_nome__');
         var g = proj[key] || (proj[key] = {name: p.name || '(sem nome)', named: !!p.name, hours: 0, hasHours: false, dates: {}, spellings: {}});
-        if(p.name){ // exibe a grafia mais usada (em empate, a mais recente)
+        if(entity && entity.project){ g.name = entity.project.name; }
+        else if(p.name){ // exibe a grafia mais usada (em empate, a mais recente)
           g.spellings[p.name] = (g.spellings[p.name] || 0) + 1;
           if(g.spellings[p.name] >= (g.spellings[g.name] || 0)) g.name = p.name;
         }
@@ -801,4 +805,6 @@
 
   // exposto apenas para testes/depuração
   window.CheckoutProgress = {render: render, buildModel: buildModel, periodRange: periodRange, state: state};
+  // Componentes de gráfico reaproveitados pela aba Projetos (sem duplicar código).
+  window.CheckoutCharts = {drawChart: drawChart, niceTicks: niceTicks, COLOR: COLOR};
 })();

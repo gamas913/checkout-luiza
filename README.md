@@ -1,58 +1,151 @@
-# Checkout Diário – Luiza (PWA v4)
+# Checkout Diário – Luiza (PWA v5)
 
-## O que esta versão faz
-- Salva checkouts no próprio aparelho.
-- Mantém uma lista de nomes de projetos já usados.
-- Salva rascunho automaticamente enquanto o formulário é preenchido.
-- Exporta e restaura backup completo em JSON.
-- Funciona offline após a primeira abertura.
-- Pode ser instalada como aplicativo no celular ou computador.
-- **Novo:** aba **Progresso**, com indicadores, gráficos de evolução e análise de comportamento.
-- **Novo:** botão **Exportar para Excel (.xlsx)**, nas abas Histórico e Progresso.
+Diário de produtividade pessoal que funciona no próprio aparelho, offline, instalável como aplicativo.
+Quatro áreas que usam os mesmos dados:
 
-## Visual
-- Fundo branco com blocos cinza-claro, inspirado no iOS, e um degradê de fim de tarde no topo.
-- Fontes do próprio sistema (San Francisco no iPhone/Mac, Roboto no Android): nada é baixado da internet.
-- No celular as abas ficam numa barra fixa embaixo; em telas largas viram um controle segmentado.
-- Campos com 17px de fonte, para o iPhone não dar zoom ao tocar.
+- **Novo checkout**: registro do dia (execução).
+- **Histórico**: consulta dos dias registrados.
+- **Progresso**: análise de desempenho e comportamento ao longo do tempo.
+- **Projetos**: planejamento e acompanhamento de cada projeto (novo na v5).
 
-## Aba Progresso
-- Filtros: últimos 7 dias, últimos 30 dias, este mês, mês anterior, todo o período e intervalo personalizado.
-- Indicadores: dias registrados, nota média, horas trabalhadas, média de horas por dia,
-  cumprimento das horas planejadas e projetos trabalhados.
-- Gráficos: nota do dia, planejado × realizado, produtividade (realizado ÷ planejado) e tempo por projeto.
-  Cada gráfico tem uma tabela com os mesmos dados ("Ver dados em tabela").
-- Comportamento: distrações, motivos para evitar tarefas, quantas vezes a tarefa evitada foi iniciada,
-  projetos parados, reflexão do dia, pequenas vitórias e melhorias.
+## O que o app faz
+- Salva checkouts no próprio aparelho, com rascunho automático enquanto o formulário é preenchido.
+- Exporta e restaura backup completo em JSON (agora com os projetos).
+- Exporta tudo para Excel (.xlsx).
+- Funciona offline depois da primeira abertura e avisa quando há uma versão nova.
 
-Regras dos cálculos:
-- Só entram checkouts salvos. Rascunhos automáticos e o catálogo de projetos ficam de fora.
-- Dias sem checkout são "sem registro", nunca zero. Campos em branco (por exemplo, nota não marcada)
-  ficam fora da média correspondente.
-- Cumprimento = horas realizadas ÷ horas planejadas, somando apenas os dias que têm as duas informações.
-- Projetos com o mesmo nome escrito com maiúsculas/minúsculas diferentes são somados juntos.
-- Em períodos longos (ou telas estreitas) os gráficos agrupam por semana ou mês, e avisam isso.
+## Aba Projetos
+**Visão geral**
+- Indicadores: total de projetos, em andamento, pausados, concluídos e horas registradas nos projetos.
+- Um card por projeto: status, prioridade, descrição, próxima ação, progresso das tarefas, prazo,
+  horas investidas e último registro no checkout.
+- Filtros (todos, não iniciados, em andamento, pausados, concluídos, arquivados), busca pelo nome
+  (inclusive nomes anteriores), ordenação (prioridade, atualização, prazo, progresso, horas) e visão em quadro (Kanban).
+- Aviso quando há 4 ou mais projetos em andamento ao mesmo tempo (não bloqueia nada).
+- **+ Novo projeto**: só o nome é obrigatório; descrição, objetivo, motivo, critério de conclusão,
+  início e prazo ficam em "Adicionar detalhes".
+
+**Página do projeto**
+- **Próxima ação** em destaque: editar, escolher uma tarefa pendente, remover ou **levar para o checkout**
+  (preenche "Prioridade absoluta de amanhã" no formulário aberto, sem salvar — você revisa e salva).
+  Quando a tarefa escolhida é concluída, o app pergunta qual é o próximo passo.
+- **O que está impedindo o avanço?**: bloqueios com categoria, data e possível solução. Bloqueios abertos
+  sobem para o topo da página. Também mostra quantas vezes o checkout apontou o projeto como parado.
+- **Tarefas e subtarefas** (dois níveis): concluir, marcar em andamento ou impedida, reabrir, editar,
+  excluir (com confirmação), reordenar, prioridade, prazo e estimativa.
+- **Marcos**, **Decisões do projeto**, **Anotações** (salvas automaticamente, com títulos, listas,
+  checklists e links), **Revisão do projeto** (cinco perguntas, histórico preservado) e
+  **Histórico de atividade** (horas e progresso vindos dos checkouts, gráfico por semana e link para o dia no Histórico).
+- Arquivar/desarquivar, mesclar outro projeto neste e excluir (só projetos sem registros no checkout).
+- Cada projeto tem endereço próprio (`#projeto/ID`); o botão voltar do celular volta para a lista.
+
+**Regras de cálculo**
+- Progresso = itens executáveis concluídos ÷ itens executáveis. Tarefa com subtarefas conta pelas subtarefas;
+  tarefa sem subtarefas conta ela mesma. Marcos não entram. Sem tarefas: "Nenhuma tarefa cadastrada" (nunca 0%).
+- Concluir uma tarefa conclui as subtarefas pendentes dela; reabrir afeta só o item reaberto.
+- Horas investidas = soma das horas dos checkouts finalizados ligados ao projeto. O mesmo projeto duas vezes
+  no mesmo dia soma as duas linhas. As horas são do projeto, não de cada tarefa: a estimativa das tarefas
+  é comparada com as horas do projeto como um todo.
+- O status do projeto é independente do progresso das tarefas.
+
+## Modelo de dados
+Chaves no `localStorage` (as três primeiras não mudaram):
+
+| Chave | Conteúdo |
+|---|---|
+| `checkout:AAAA-MM-DD` | checkout finalizado do dia (inalterado) |
+| `checkout:draft:AAAA-MM-DD` | rascunho automático (nunca cria projetos) |
+| `checkout:projects` | catálogo legado de nomes, mantido por compatibilidade |
+| `checkout:project-entities` | **novo**: array de projetos |
+
+Cada projeto:
+```js
+{
+  id: "prj_…", name, aliases: [],            // aliases = nomes anteriores
+  description, objective, why, definitionOfDone,
+  status: "not_started" | "active" | "paused" | "done" | "archived",
+  priority: "high" | "medium" | "low" | "",
+  startDate, dueDate,                        // "AAAA-MM-DD"
+  nextAction, nextActionTaskId,
+  tasks: [{ id, title, description, priority, status: "todo"|"doing"|"blocked"|"done",
+            dueDate, estimate, createdAt, completedAt, subtasks: [/* mesmo formato, sem subtasks */] }],
+  milestones: [{ id, name, description, dueDate, status: "pending"|"done", completedAt }],
+  notes:      [{ id, title, content, createdAt, updatedAt }],
+  decisions:  [{ id, decision, rationale, date, notes }],
+  blockers:   [{ id, description, category, date, solution, status: "open"|"resolved", resolvedAt }],
+  reviews:    [{ id, date, advanced, pending, learned, blocking, next }],
+  source: "checkout" | "manual", createdAt, updatedAt
+}
+```
+- Todos os itens têm `id` estável (`crypto.randomUUID()` com alternativa segura); índices de array nunca são usados como id.
+- Campos desconhecidos são preservados em todas as atualizações.
+- Toda alteração é feita numa cópia e só passa a valer depois de gravada. Se o armazenamento estiver cheio,
+  nada muda e aparece um aviso.
+- Se o conteúdo da chave estiver ilegível, ele é copiado para `checkout:project-entities:recuperado-<data>`
+  (nunca é apagado) e os projetos são reconstruídos a partir dos checkouts.
+
+## Ligação entre checkout e projetos
+- Nomes são comparados sem diferenciar maiúsculas/minúsculas e espaços extras
+  ("Projeto Arquitetônico" = " projeto   arquitetônico "). Acentos contam.
+- Ao salvar um checkout, cada nome de projeto é procurado entre os nomes e aliases cadastrados;
+  se não existir, o projeto é criado. O texto do checkout fica exatamente como foi digitado.
+- Projetos criados na aba Projetos aparecem nas sugestões do campo "Projeto" do checkout
+  (arquivados ficam de fora das sugestões).
+- **Renomear** guarda o nome antigo em `aliases`: checkouts antigos continuam somando no projeto certo.
+- Se um nome corresponder a mais de um projeto (por exemplo, depois de restaurar backups de aparelhos
+  diferentes), nada é mesclado sozinho: a aba mostra um aviso com as opções "Ligar a…" e "Mesclar".
+  Enquanto isso, as horas com esse nome não entram em nenhum dos dois.
+- As abas Progresso e Excel também agrupam pelo projeto cadastrado, então nomes antigos somam no nome atual.
+
+## Migração dos dados antigos
+Na abertura do app (e depois de cada checkout salvo ou backup restaurado), o app:
+1. lê os checkouts finalizados (rascunhos não) e o catálogo `checkout:projects`;
+2. junta nomes equivalentes e usa a grafia mais frequente;
+3. cria um projeto só para nomes que ainda não correspondem a nenhum projeto.
+
+Projetos criados assim começam "Em andamento" se têm registros no checkout ("Não iniciado" se o nome só
+existia no catálogo), com início na data do primeiro registro. Rodar várias vezes não duplica nada.
+Os checkouts originais não são alterados.
+
+## Backup JSON (versão 2)
+```js
+{ version: 2, exportedAt, entries: [/* checkouts */], projects: [/* catálogo legado */], projectEntities: [/* projetos */] }
+```
+- Backups da versão 1 continuam sendo aceitos: restauram os checkouts, **somam** os nomes ao catálogo
+  e criam projetos para nomes novos, sem mexer nos projetos que já existem.
+- Restaurar um backup v2 une os projetos por `id`: vale a versão mais recente de cada projeto, campos
+  ausentes são completados pela outra e tarefas, notas, marcos etc. são unidos por `id`. Nada é apagado.
 
 ## Planilha Excel
-Arquivo `checkout-luiza-AAAA-MM-DD.xlsx` com todo o histórico, em três abas:
-1. **Resumo diário** – uma linha por dia, com todos os campos do checkout.
-2. **Projetos** – uma linha por projeto em cada dia (data, projeto, horas, progresso).
-3. **Indicadores** – resumo geral e horas por projeto, com fórmulas ligadas às outras abas.
-
-No celular o arquivo abre a folha de compartilhamento (Arquivos, Drive…) quando o aparelho permite;
-caso contrário, é baixado — o mesmo mecanismo do backup JSON.
+`checkout-luiza-AAAA-MM-DD.xlsx`, sempre com todo o histórico:
+1. **Resumo diário** – uma linha por dia.
+2. **Projetos** – uma linha por projeto em cada dia; a coluna "Projeto no cadastro" traz o nome atual.
+3. **Indicadores** – resumo geral e horas por projeto (fórmulas ligadas às outras abas).
+4. **Cadastro de projetos** – status, prioridade, objetivo, critério, prazos, próxima ação, progresso, horas.
+5. **Tarefas** – tarefas e subtarefas com status, prazos, estimativas e datas.
+6. **Marcos e bloqueios**.
 
 ## Estrutura
 ```
 index.html
-service-worker.js            cache offline (versão checkout-luiza-v4)
+service-worker.js              cache offline (checkout-luiza-v5)
 manifest.webmanifest
 assets/css/style.css
-assets/js/records.js         leitura dos checkouts válidos + compartilhar/baixar arquivos
-assets/js/app.js             formulário, histórico, backups, PWA
-assets/js/progress.js        aba Progresso (gráficos em SVG, sem bibliotecas)
-assets/js/export-xlsx.js     geração da planilha
-assets/vendor/xlsx.mini.min.js   SheetJS Community Edition 0.18.5 (Apache-2.0), incluído localmente
+assets/js/records.js           leitura dos checkouts válidos + compartilhar/baixar arquivos
+assets/js/projects.js          ProjectManager: dados dos projetos, migração, cálculos, backup
+assets/js/app.js               formulário, histórico, backups, navegação, PWA
+assets/js/progress.js          aba Progresso (gráficos em SVG, sem bibliotecas)
+assets/js/export-xlsx.js       geração da planilha
+assets/js/projects-ui.js       interface da aba Projetos
+assets/vendor/xlsx.mini.min.js SheetJS Community Edition 0.18.5 (Apache-2.0), incluído localmente
 ```
 
-O formato dos dados no `localStorage` não mudou (`checkout:AAAA-MM-DD`, `checkout:draft:…`, `checkout:projects`).
+## Atualização do PWA
+- O service worker baixa os arquivos novos ignorando o cache HTTP do navegador e apaga os caches das versões anteriores.
+- Com o app aberto durante uma atualização (da v5 em diante), aparece "Nova versão do app disponível" com o botão Atualizar.
+
+## Limitações conhecidas
+- As horas do checkout são por projeto. Ainda não há como ligar um registro do dia a uma tarefa específica,
+  por isso não existe "tempo real por tarefa" (a comparação com estimativas é do projeto inteiro).
+- Os dados ficam só neste aparelho/navegador; para levar a outro aparelho use o backup JSON.
+- O editor de anotações é de texto simples com marcações leves (#, -, [ ], links), não um editor visual.

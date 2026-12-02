@@ -137,24 +137,41 @@
     XLSX.utils.book_append_sheet(wb, wsDays, SHEET_DAYS);
 
     // ----- Aba 2: Projetos -----
-    var projRows = [['Data', 'Projeto', 'Horas dedicadas', 'Progresso realizado']];
+    // A coluna E traz o projeto do cadastro (aba Projetos do app): assim nomes
+    // antigos de projetos renomeados somam no projeto certo. O nome digitado no
+    // checkout (coluna B) continua exatamente como foi registrado.
+    var PM = window.ProjectManager;
+    var projRows = [['Data', 'Projeto', 'Horas dedicadas', 'Progresso realizado', 'Projeto no cadastro']];
     var groups = {}, order = [];
     entries.forEach(function(e){
       e.projects.forEach(function(p){
         var name = p.name || '(sem nome)';
-        projRows.push([dateCell(e.date), name, num(p.hours, FMT.hours), text(p.progress)]);
-        var key = p.name ? p.key : '__sem_nome__';
-        if(!groups[key]){ groups[key] = {name: name, hours: 0, dates: {}, spellings: {}}; order.push(key); }
-        var g = groups[key];                   // grafia mais usada (em empate, a mais recente)
-        g.spellings[name] = (g.spellings[name] || 0) + 1;
-        if(g.spellings[name] >= (g.spellings[g.name] || 0)) g.name = name;
+        var entity = p.name && PM ? PM.resolveName(p.name) : null;
+        var canonical = entity && entity.project ? entity.project.name : name;
+        projRows.push([dateCell(e.date), name, num(p.hours, FMT.hours), text(p.progress), canonical]);
+        var key = entity && entity.id ? 'id:' + entity.id : (p.name ? p.key : '__sem_nome__');
+        if(!groups[key]){ groups[key] = {name: canonical, hours: 0, dates: {}, spellings: {}, entity: !!(entity && entity.id)}; order.push(key); }
+        var g = groups[key];
+        if(!g.entity){                         // sem cadastro: grafia mais usada (em empate, a mais recente)
+          g.spellings[name] = (g.spellings[name] || 0) + 1;
+          if(g.spellings[name] >= (g.spellings[g.name] || 0)) g.name = name;
+        }
         groups[key].hours += p.hours || 0;
         groups[key].dates[e.date] = true;
       });
     });
+    // Sem cadastro, a coluna E repete a grafia usada no agrupamento.
+    projRows.forEach(function(r, i){
+      if(i === 0) return;
+      var ent = PM && r[1] !== '(sem nome)' ? PM.resolveName(r[1]) : null;
+      if(!(ent && ent.id)){
+        var k = r[1] === '(sem nome)' ? '__sem_nome__' : R.nameKey(r[1]);
+        if(groups[k]) r[4] = groups[k].name;
+      }
+    });
     var wsProj = XLSX.utils.aoa_to_sheet(projRows);
-    wsProj['!cols'] = fitColumns(projRows, [12, 18, 10, 30], [12, 40, 16, 70]);
-    if(projRows.length > 1) wsProj['!autofilter'] = {ref: 'A1:D' + projRows.length};
+    wsProj['!cols'] = fitColumns(projRows, [12, 18, 10, 30, 18], [12, 40, 16, 70, 40]);
+    if(projRows.length > 1) wsProj['!autofilter'] = {ref: 'A1:E' + projRows.length};
     XLSX.utils.book_append_sheet(wb, wsProj, SHEET_PROJECTS);
 
     // ----- Aba 3: Indicadores -----
@@ -194,7 +211,7 @@
       ['Média de horas realizadas por dia', formula('IFERROR(AVERAGE(' + rng('C') + '),"")', avgActual, FMT.hours), 'Só dias com horas realizadas informadas; dias sem checkout não contam como zero.'],
       ['Percentual de cumprimento', formula('IFERROR(SUMIFS(' + rng('C') + ',' + rng('C') + ',"<>",' + rng('B') + ',">0")/SUMIFS(' + rng('B') + ',' + rng('B') + ',">0",' + rng('C') + ',"<>"),"")', compliance, FMT.pct),
         'Horas realizadas ÷ planejadas, só nos dias com as duas informações.'],
-      ['Projetos trabalhados', projList.length ? formula('SUMPRODUCT(--(' + projNamesRange + '<>"(sem nome)"))', namedCount, FMT.int) : num(0, FMT.int), 'Nomes distintos de projetos (sem diferenciar maiúsculas).'],
+      ['Projetos trabalhados', projList.length ? formula('SUMPRODUCT(--(' + projNamesRange + '<>"(sem nome)"))', namedCount, FMT.int) : num(0, FMT.int), 'Projetos distintos com registro (nomes antigos de projetos renomeados contam no projeto atual).'],
       [],
       ['Horas por projeto'],
       ['Projeto', 'Horas', 'Dias com registro', '% das horas']
@@ -206,7 +223,7 @@
       var row = firstP + i;
       kpi.push([
         g.name,
-        formula('SUMPRODUCT((' + P + '!$B$2:$B$' + pLast + '=A' + row + ')*' + P + '!$C$2:$C$' + pLast + ')', g.hours, FMT.hours),
+        formula('SUMPRODUCT((' + P + '!$E$2:$E$' + pLast + '=A' + row + ')*' + P + '!$C$2:$C$' + pLast + ')', g.hours, FMT.hours),
         num(Object.keys(g.dates).length, FMT.int),
         formula('IFERROR(B' + row + '/SUM($B$' + firstP + ':$B$' + lastP + '),"")', projHoursTotal ? g.hours / projHoursTotal : null, FMT.pct)
       ]);
@@ -220,13 +237,71 @@
     var wsKpi = XLSX.utils.aoa_to_sheet(kpi);
     wsKpi['!cols'] = [{wch: 36}, {wch: 14}, {wch: 18}, {wch: 14}];
     XLSX.utils.book_append_sheet(wb, wsKpi, SHEET_KPI);
+
+    if(PM) appendProjectSheets(XLSX, wb, PM);
     return wb;
+  }
+
+  // ----- Abas 4 a 6: cadastro de projetos, tarefas, marcos e bloqueios -----
+  function stamp(iso){ return iso ? dateCell(String(iso).slice(0, 10)) : null; }
+  function appendProjectSheets(XLSX, wb, PM){
+    var projects = PM.getAll({includeArchived: true});
+    var index = PM.activityIndex();
+    var P = PM.PRIORITY_LABEL, S = PM.STATUS_LABEL;
+
+    var cad = [['Projeto', 'Status', 'Prioridade', 'Descrição', 'Objetivo', 'Por que estou fazendo isso', 'Critério de conclusão',
+      'Início', 'Prazo', 'Próxima ação', 'Itens concluídos', 'Itens executáveis', 'Progresso', 'Horas investidas',
+      'Último registro no checkout', 'Bloqueios abertos', 'Nomes anteriores', 'Criado em', 'Atualizado em']];
+    projects.forEach(function(p){
+      var prog = PM.getProgress(p);
+      var act = index.byProject[p.id] || {hours: 0, last: ''};
+      cad.push([p.name, S[p.status], p.priority ? P[p.priority] : null, text(p.description), text(p.objective), text(p.why), text(p.definitionOfDone),
+        p.startDate ? dateCell(p.startDate) : null, p.dueDate ? dateCell(p.dueDate) : null, text(p.nextAction),
+        prog ? num(prog.done, FMT.int) : null, prog ? num(prog.total, FMT.int) : null, prog ? num(prog.ratio, FMT.pct) : null,
+        num(act.hours, FMT.hours), act.last ? dateCell(act.last) : null,
+        num(PM.openBlockers(p).length, FMT.int), p.aliases.length ? p.aliases.join('; ') : null, stamp(p.createdAt), stamp(p.updatedAt)]);
+    });
+    var wsCad = XLSX.utils.aoa_to_sheet(cad);
+    wsCad['!cols'] = fitColumns(cad, [24, 12, 10, 24, 24, 24, 28, 12, 12, 28, 10, 10, 10, 10, 12, 10, 20, 12, 12], 48);
+    if(cad.length > 1) wsCad['!autofilter'] = {ref: 'A1:' + colLetter(cad[0].length - 1) + cad.length};
+    XLSX.utils.book_append_sheet(wb, wsCad, 'Cadastro de projetos');
+
+    var tasks = [['Projeto', 'Tarefa', 'Subtarefa', 'Status', 'Prioridade', 'Prazo', 'Estimativa (h)', 'Criada em', 'Concluída em', 'Descrição']];
+    projects.forEach(function(p){
+      p.tasks.forEach(function(t){
+        tasks.push([p.name, t.title, null, PM.TASK_STATUS_LABEL[t.status], t.priority ? P[t.priority] : null, t.dueDate ? dateCell(t.dueDate) : null,
+          num(t.estimate, FMT.hours), stamp(t.createdAt), stamp(t.completedAt), text(t.description)]);
+        (t.subtasks || []).forEach(function(s){
+          tasks.push([p.name, t.title, s.title, PM.TASK_STATUS_LABEL[s.status], s.priority ? P[s.priority] : null, s.dueDate ? dateCell(s.dueDate) : null,
+            num(s.estimate, FMT.hours), stamp(s.createdAt), stamp(s.completedAt), text(s.description)]);
+        });
+      });
+    });
+    var wsTasks = XLSX.utils.aoa_to_sheet(tasks);
+    wsTasks['!cols'] = fitColumns(tasks, [24, 28, 24, 12, 10, 12, 10, 12, 12, 30], 50);
+    if(tasks.length > 1) wsTasks['!autofilter'] = {ref: 'A1:J' + tasks.length};
+    XLSX.utils.book_append_sheet(wb, wsTasks, 'Tarefas');
+
+    var mb = [['Projeto', 'Tipo', 'Descrição', 'Status', 'Categoria', 'Data / prazo', 'Concluído ou resolvido em', 'Detalhes / possível solução']];
+    projects.forEach(function(p){
+      p.milestones.forEach(function(m){
+        mb.push([p.name, 'Marco', m.name, m.status === 'done' ? 'Concluído' : 'Pendente', null, m.dueDate ? dateCell(m.dueDate) : null, stamp(m.completedAt), text(m.description)]);
+      });
+      p.blockers.forEach(function(b){
+        mb.push([p.name, 'Bloqueio', b.description, b.status === 'open' ? 'Aberto' : 'Resolvido', PM.BLOCKER_LABEL[b.category], b.date ? dateCell(b.date) : null, stamp(b.resolvedAt), text(b.solution)]);
+      });
+    });
+    var wsMb = XLSX.utils.aoa_to_sheet(mb);
+    wsMb['!cols'] = fitColumns(mb, [24, 10, 30, 12, 22, 12, 14, 34], 50);
+    if(mb.length > 1) wsMb['!autofilter'] = {ref: 'A1:H' + mb.length};
+    XLSX.utils.book_append_sheet(wb, wsMb, 'Marcos e bloqueios');
   }
 
   // ---------- exportação ----------
   async function exportXlsx(){
     var entries = R.getAll();
-    if(!entries.length) return {result: 'empty'};
+    var hasProjects = window.ProjectManager && window.ProjectManager.getAll({includeArchived: true}).length;
+    if(!entries.length && !hasProjects) return {result: 'empty'};
     var XLSX = await loadLib();
     var wb = buildWorkbook(XLSX, entries);
     var data = XLSX.write(wb, {bookType: 'xlsx', type: 'array', compression: true});

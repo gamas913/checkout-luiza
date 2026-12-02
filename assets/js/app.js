@@ -31,7 +31,7 @@
   }
 
   // ---------- tabs ----------
-  var VIEWS = {form:'view-form', history:'view-history', progress:'view-progress'};
+  var VIEWS = {form:'view-form', history:'view-history', progress:'view-progress', projects:'view-projects'};
   var tabBtns = document.querySelectorAll('.tab-btn');
   for(var t=0;t<tabBtns.length;t++){
     tabBtns[t].addEventListener('click', function(e){
@@ -46,8 +46,9 @@
         var view = document.getElementById(VIEWS[key]);
         if(view) view.hidden = tab !== key;
       }
+      document.body.classList.toggle('is-wide', tab === 'projects');
       if(tab === 'history') renderHistory();
-      // A aba Progresso (progress.js) escuta este evento para se atualizar.
+      // As abas Progresso (progress.js) e Projetos (projects-ui.js) escutam este evento.
       document.dispatchEvent(new CustomEvent('checkout:tab', {detail:{tab:tab}}));
     });
   }
@@ -273,24 +274,28 @@
     var btn = document.getElementById('save-btn');
     var msg = document.getElementById('save-msg');
     var fallbackLabel = entryExists ? 'Atualizar checkout de hoje' : 'Salvar checkout de hoje';
+    var saved = false;
     btn.disabled = true;
     btn.textContent = 'Salvando...';
     try{
-      var result = await (()=>{localStorage.setItem(STORAGE_PREFIX + data.date, JSON.stringify(data)); return true;})()
-      if(!result) throw new Error('sem resultado');
+      localStorage.setItem(STORAGE_PREFIX + data.date, JSON.stringify(data));
+      saved = true;
       var hora = new Date().toLocaleTimeString('pt-BR', {hour:'2-digit', minute:'2-digit'});
       msg.textContent = '✓ Checkout salvo às ' + hora + '.';
       msg.className = 'save-msg ok';
       entryExists = true;
       btn.textContent = 'Atualizar checkout de hoje';
     }catch(e){
-      msg.textContent = 'Não foi possível salvar agora. Tente novamente.';
+      msg.textContent = (e && e.name === 'QuotaExceededError')
+        ? 'Sem espaço no armazenamento do navegador. Exporte um backup e libere espaço; o rascunho foi mantido.'
+        : 'Não foi possível salvar agora. Tente novamente — o rascunho foi mantido.';
       msg.className = 'save-msg error';
       btn.textContent = fallbackLabel;
     }finally{
       btn.disabled = false;
       setTimeout(function(){ msg.textContent = ''; }, 5000);
     }
+    return saved;
   }
   document.getElementById('save-btn').addEventListener('click', saveEntry);
 
@@ -372,6 +377,7 @@
       entries.forEach(function(entry){
         var card = document.createElement('div');
         card.className = 'card history-item';
+        card.dataset.date = entry.date;
         var ratingBadge = (entry.dayRating !== '' && entry.dayRating !== null && entry.dayRating !== undefined)
           ? '<span class="badge">Nota ' + escapeHtml(entry.dayRating) + '</span>' : '';
         card.innerHTML =
@@ -428,7 +434,7 @@
       var dados=[];
       for(var i=0;i<localStorage.length;i++){
         var k=localStorage.key(i);
-        if(k&&k.indexOf(STORAGE_PREFIX)===0&&k.indexOf('checkout:draft:')!==0&&k!=='checkout:projects'){
+        if(CheckoutRecords.isEntryKey(k)){
           try{dados.push(JSON.parse(localStorage.getItem(k)));}catch(err){}
         }
       }
@@ -456,11 +462,20 @@
     localStorage.setItem(PROJECTS_KEY, JSON.stringify(names));
     renderProjectSuggestions();
   }
+  // Sugestões do checkout: projetos cadastrados (não arquivados) + nomes antigos ainda sem projeto.
   function renderProjectSuggestions(){
     var dl=document.getElementById('project-suggestions');
     if(!dl) return;
+    var names=[], seen={};
+    function add(n){ var k=(n||'').replace(/\s+/g,' ').trim().toLocaleLowerCase('pt-BR'); if(k && !seen[k]){ seen[k]=true; names.push(n); } }
+    if(window.ProjectManager){
+      ProjectManager.getSuggestionNames().forEach(add);
+      getProjectCatalog().forEach(function(n){ var r=ProjectManager.resolveName(n); if(!r) add(n); });
+    } else {
+      getProjectCatalog().forEach(add);
+    }
     dl.innerHTML='';
-    getProjectCatalog().forEach(function(name){var op=document.createElement('option');op.value=name;dl.appendChild(op);});
+    names.forEach(function(name){var op=document.createElement('option');op.value=name;dl.appendChild(op);});
   }
   function updateCatalogFromEntry(data){
     var old=getProjectCatalog().map(function(n){return {name:n};});
@@ -469,9 +484,13 @@
   var originalSaveEntry=saveEntry;
   saveEntry=async function(){
     var data=collectForm();
-    updateCatalogFromEntry(data);
-    await originalSaveEntry();
-    localStorage.removeItem(DRAFT_KEY + data.date);
+    try{ updateCatalogFromEntry(data); }catch(e){}
+    var ok=await originalSaveEntry();
+    if(!ok) return false;                       // falhou: o rascunho continua guardado
+    try{ localStorage.removeItem(DRAFT_KEY + data.date); }catch(e){}
+    // Projetos novos digitados no checkout viram projetos na aba Projetos.
+    if(window.ProjectManager){ try{ ProjectManager.sync(); }catch(e){} renderProjectSuggestions(); }
+    return true;
   };
   document.getElementById('save-btn').removeEventListener('click', originalSaveEntry);
   document.getElementById('save-btn').addEventListener('click', saveEntry);
@@ -484,11 +503,14 @@
     },400);
   });
 
+  // Backup versão 2: igual ao v1 (entries + projects, o catálogo legado de nomes)
+  // e mais projectEntities, com projetos, tarefas, notas, marcos, decisões, bloqueios e revisões.
   function buildBackup(){
-    var data={version:1,exportedAt:new Date().toISOString(),entries:[],projects:getProjectCatalog()};
+    var data={version:2,exportedAt:new Date().toISOString(),entries:[],projects:getProjectCatalog(),
+      projectEntities: window.ProjectManager ? ProjectManager.exportEntities() : []};
     for(var i=0;i<localStorage.length;i++){
       var k=localStorage.key(i);
-      if(k && k.indexOf(STORAGE_PREFIX)===0 && k.indexOf(DRAFT_KEY)!==0 && k!==PROJECTS_KEY){
+      if(CheckoutRecords.isEntryKey(k)){
         try{data.entries.push(JSON.parse(localStorage.getItem(k)));}catch(e){}
       }
     }
@@ -513,11 +535,34 @@
       try{
         var backup=JSON.parse(reader.result);
         if(!backup || !Array.isArray(backup.entries)) throw new Error('Formato inválido');
-        backup.entries.forEach(function(entry){if(entry&&entry.date)localStorage.setItem(STORAGE_PREFIX+entry.date,JSON.stringify(entry));});
-        if(Array.isArray(backup.projects)) localStorage.setItem(PROJECTS_KEY,JSON.stringify(backup.projects));
+        var restored=0;
+        backup.entries.forEach(function(entry){
+          if(entry && typeof entry==='object' && CheckoutRecords.date.isValidISO(entry.date)){
+            localStorage.setItem(STORAGE_PREFIX+entry.date,JSON.stringify(entry)); restored++;
+          }
+        });
+        // Catálogo legado: soma os nomes do backup aos atuais (antes era substituído).
+        if(Array.isArray(backup.projects)){
+          var names=getProjectCatalog(), keys=names.map(function(n){return String(n).trim().toLocaleLowerCase('pt-BR');});
+          backup.projects.forEach(function(n){ if(typeof n==='string' && n.trim() && keys.indexOf(n.trim().toLocaleLowerCase('pt-BR'))===-1){ names.push(n.trim()); keys.push(n.trim().toLocaleLowerCase('pt-BR')); } });
+          localStorage.setItem(PROJECTS_KEY,JSON.stringify(names));
+        }
+        var projMsg='';
+        if(window.ProjectManager){
+          ProjectManager.reload();
+          // Backups v1 não têm projectEntities: os projetos atuais ficam como estão.
+          var res=ProjectManager.importEntities(Array.isArray(backup.projectEntities)?backup.projectEntities:[]);
+          var created=ProjectManager.sync().created.length;
+          var nProj=res.added+res.updated+created;
+          if(nProj) projMsg=' e '+nProj+(nProj===1?' projeto':' projetos');
+        }
         renderProjectSuggestions(); loadIntoForm(currentDate);
-        document.getElementById('backup-status').textContent='Backup restaurado com sucesso.';
-      }catch(err){document.getElementById('backup-status').textContent='Arquivo de backup inválido.';}
+        document.getElementById('backup-status').textContent='Backup restaurado: '+restored+(restored===1?' checkout':' checkouts')+projMsg+'.';
+      }catch(err){
+        document.getElementById('backup-status').textContent = (err && err.code==='quota')
+          ? 'Não há espaço suficiente no navegador para restaurar este backup.'
+          : 'Não foi possível restaurar: o arquivo não é um backup válido do Checkout Diário.';
+      }
       e.target.value='';
     };
     reader.readAsText(file);
@@ -527,12 +572,61 @@
     var remove=[];
     for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);if(k&&k.indexOf('checkout:')===0)remove.push(k);}
     remove.forEach(function(k){localStorage.removeItem(k);});
+    if(window.ProjectManager) ProjectManager.reload();
     renderHistory(); loadIntoForm(currentDate); renderProjectSuggestions();
   });
   renderProjectSuggestions();
+  if(window.ProjectManager) ProjectManager.onChange(renderProjectSuggestions);
+
+  // ---------- pontos de integração usados pela aba Projetos ----------
+  function showTab(tab){
+    var btn=document.querySelector('.tab-btn[data-tab="'+tab+'"]');
+    if(btn && !btn.classList.contains('active')) btn.click();
+  }
+  // Abre o registro de um dia no Histórico (sem duplicar dados: usa o próprio card).
+  async function openHistoryEntry(date){
+    showTab('history');
+    await renderHistory();
+    var card=document.querySelector('#history-list .history-item[data-date="'+date+'"]');
+    if(!card) return false;
+    var body=card.querySelector('.history-body');
+    if(body.hidden) card.querySelector('.history-head').click();
+    card.classList.add('flash');
+    card.scrollIntoView({behavior:'smooth', block:'start'});
+    setTimeout(function(){ card.classList.remove('flash'); }, 1800);
+    return true;
+  }
+  // Leva um texto para "Prioridade absoluta de amanhã" no formulário aberto, sem salvar.
+  // Se o campo já tiver texto, acrescenta numa nova linha. O rascunho automático guarda a mudança.
+  function fillTomorrowPriority(value){
+    showTab('form');
+    var field=document.getElementById('tomorrow-priority');
+    var cur=field.value.trim();
+    if(cur.split('\n').map(function(l){return l.trim();}).indexOf(value.trim())===-1){
+      field.value = cur ? cur + '\n' + value : value;
+    }
+    field.dispatchEvent(new Event('input', {bubbles:true}));
+    field.scrollIntoView({behavior:'smooth', block:'center'});
+    field.classList.add('flash');
+    setTimeout(function(){ field.classList.remove('flash'); }, 1800);
+    return {date: currentDate, saved: entryExists};
+  }
+  window.CheckoutApp = {showTab: showTab, openHistoryEntry: openHistoryEntry, fillTomorrowPriority: fillTomorrowPriority, refreshSuggestions: renderProjectSuggestions};
 
   // ---------- installable PWA ----------
-  if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('./service-worker.js').catch(function(){});});}
+  if('serviceWorker' in navigator){
+    window.addEventListener('load',function(){navigator.serviceWorker.register('./service-worker.js').catch(function(){});});
+    // Quando uma versão nova do app assume, oferece recarregar (sem perder o que está sendo digitado).
+    if(navigator.serviceWorker.controller){
+      navigator.serviceWorker.addEventListener('controllerchange', function(){
+        if(document.querySelector('.update-banner')) return;
+        var bar=document.createElement('div'); bar.className='install-banner update-banner';
+        bar.innerHTML='<span>Nova versão do app disponível.</span><button type="button">Atualizar</button>';
+        bar.querySelector('button').onclick=function(){ location.reload(); };
+        document.body.appendChild(bar);
+      });
+    }
+  }
   var deferredPrompt;
   window.addEventListener('beforeinstallprompt',function(e){
     e.preventDefault(); deferredPrompt=e;

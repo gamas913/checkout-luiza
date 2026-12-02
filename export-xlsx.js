@@ -1,0 +1,266 @@
+/*
+ * Exportação para Excel (.xlsx) com o SheetJS incluído localmente
+ * (assets/vendor/xlsx.mini.min.js), para funcionar também offline.
+ *
+ * Abas geradas:
+ *   1. Resumo diário – uma linha por checkout
+ *   2. Projetos      – uma linha por projeto em cada dia
+ *   3. Indicadores   – resumo geral (com fórmulas ligadas às outras abas)
+ *
+ * A planilha sempre traz todo o histórico de checkouts finalizados;
+ * rascunhos automáticos não entram. O backup JSON continua existindo à parte.
+ */
+(function(){
+  'use strict';
+  var R = window.CheckoutRecords;
+  if(!R) return;
+  var D = R.date;
+
+  var LIB_SRC = 'assets/vendor/xlsx.mini.min.js';
+  var MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+  var SHEET_DAYS = 'Resumo diário', SHEET_PROJECTS = 'Projetos', SHEET_KPI = 'Indicadores';
+  var FMT = {date: 'dd/mm/yyyy', datetime: 'dd/mm/yyyy hh:mm', hours: '0.0#', avg: '0.0', pct: '0%', int: '0'};
+
+  // ---------- carregamento sob demanda da biblioteca ----------
+  var libPromise = null;
+  function loadLib(){
+    if(window.XLSX) return Promise.resolve(window.XLSX);
+    if(libPromise) return libPromise;
+    libPromise = new Promise(function(resolve, reject){
+      var s = document.createElement('script');
+      s.src = LIB_SRC;
+      s.async = true;
+      s.onload = function(){ window.XLSX ? resolve(window.XLSX) : reject(new Error('Biblioteca XLSX indisponível')); };
+      s.onerror = function(){ libPromise = null; s.remove(); reject(new Error('Falha ao carregar a biblioteca XLSX')); };
+      document.head.appendChild(s);
+    });
+    return libPromise;
+  }
+  // Pré-carrega quando a aba com o botão é aberta, para o clique ser imediato
+  // (no Android, o compartilhamento precisa acontecer logo após o toque).
+  function preload(){
+    var idle = window.requestIdleCallback || function(fn){ return setTimeout(fn, 300); };
+    idle(function(){ loadLib().catch(function(){}); });
+  }
+
+  // ---------- células ----------
+  var EXCEL_EPOCH = Date.UTC(1899, 11, 30);
+  function dateSerial(iso){
+    var p = iso.split('-').map(Number);
+    return (Date.UTC(p[0], p[1] - 1, p[2]) - EXCEL_EPOCH) / 86400000;
+  }
+  function nowSerial(){
+    var d = new Date();
+    return (Date.UTC(d.getFullYear(), d.getMonth(), d.getDate(), d.getHours(), d.getMinutes()) - EXCEL_EPOCH) / 86400000;
+  }
+  function dateCell(iso){ return {t: 'n', v: dateSerial(iso), z: FMT.date}; }
+  function num(v, z){ return v === null || v === undefined ? null : {t: 'n', v: v, z: z}; }
+  function text(v){ return v ? String(v) : null; }
+  function formula(f, cached, z){
+    if(typeof cached === 'number') return {t: 'n', f: f, v: cached, z: z};
+    return {t: 's', f: f, v: cached === null || cached === undefined ? '' : String(cached)};
+  }
+  function yesNo(v){ return v === 'sim' ? 'Sim' : v === 'nao' ? 'Não' : null; }
+  function labels(values, group, other){
+    var out = values.map(function(v){ return v === 'outro' && other ? 'Outro: ' + other : R.label(group, v); });
+    if(other && values.indexOf('outro') === -1) out.push('Outro: ' + other);
+    return out.length ? out.join('; ') : null;
+  }
+  function quoteSheet(name){ return "'" + name.replace(/'/g, "''") + "'"; }
+  function colLetter(i){ var s = ''; i++; while(i > 0){ var m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = Math.floor((i - 1) / 26); } return s; }
+
+  // Largura das colunas conforme o conteúdo (com limites para textos longos).
+  function fitColumns(rows, min, max){
+    var widths = [];
+    rows.forEach(function(row){
+      row.forEach(function(cell, c){
+        if(cell === null || cell === undefined) return;
+        var len;
+        if(typeof cell === 'object'){
+          if(cell.z === FMT.date) len = 10;
+          else if(cell.z === FMT.datetime) len = 16;
+          else if(cell.t === 'n') len = String(Math.round(cell.v * 100) / 100).length + 2;
+          else len = String(cell.v || '').length;
+        } else {
+          len = String(cell).split('\n').reduce(function(a, l){ return Math.max(a, l.length); }, 0);
+        }
+        widths[c] = Math.max(widths[c] || 0, len);
+      });
+    });
+    return widths.map(function(w, c){
+      var lo = Array.isArray(min) ? (min[c] || 8) : (min || 8);
+      var hi = Array.isArray(max) ? (max[c] || 50) : (max || 50);
+      return {wch: Math.max(lo, Math.min(hi, (w || 0) + 2))};
+    });
+  }
+
+  // ---------- montagem da planilha ----------
+  function buildWorkbook(XLSX, entries){
+    var wb = XLSX.utils.book_new();
+    wb.Props = {Title: 'Checkout Diário – Luiza', Subject: 'Histórico de checkouts', Author: 'Checkout Diário'};
+
+    // ----- Aba 1: Resumo diário -----
+    var dayHeader = [
+      'Data', 'Horas planejadas', 'Horas realizadas', 'Tarefa evitada', 'Tarefa iniciada?',
+      'Tempo na tarefa evitada', 'Motivos da dificuldade', 'Distrações', 'Entregas realizadas',
+      'Projeto parado?', 'Projeto parado', 'Dias sem avanço', 'Motivo da paralisação',
+      'Prioridade de amanhã', 'Reflexão do dia', 'Nota do dia', 'Pequena vitória', 'Melhoria para amanhã'
+    ];
+    var dayRows = [dayHeader];
+    entries.forEach(function(e){
+      var showStalled = e.stalled !== 'nao';   // campos do projeto parado só valem se não respondeu "Não"
+      var showTime = e.avoidedStarted !== 'nao';
+      dayRows.push([
+        dateCell(e.date),
+        num(e.planned, FMT.hours),
+        num(e.actual, FMT.hours),
+        text(e.avoidedTask),
+        yesNo(e.avoidedStarted),
+        showTime ? text(e.avoidedTime) : null,
+        labels(e.avoidedReasons, 'avoidedReasons', e.avoidedOther),
+        labels(e.distractions, 'distractions', e.distractionsOther),
+        text(e.delivered),
+        yesNo(e.stalled),
+        showStalled ? text(e.stalledName) : null,
+        showStalled ? num(e.stalledDays, FMT.int) : null,
+        showStalled ? text(e.stalledReason) : null,
+        text(e.tomorrowPriority),
+        e.reflection ? R.label('reflection', e.reflection) : null,
+        num(e.rating, FMT.int),
+        text(e.smallWin),
+        text(e.improvement)
+      ]);
+    });
+    var wsDays = XLSX.utils.aoa_to_sheet(dayRows);
+    wsDays['!cols'] = fitColumns(dayRows, [12, 10, 10, 18, 10, 14, 22, 22, 24, 10, 16, 10, 22, 22, 22, 8, 22, 22], 48);
+    wsDays['!autofilter'] = {ref: 'A1:' + colLetter(dayHeader.length - 1) + dayRows.length};
+    XLSX.utils.book_append_sheet(wb, wsDays, SHEET_DAYS);
+
+    // ----- Aba 2: Projetos -----
+    var projRows = [['Data', 'Projeto', 'Horas dedicadas', 'Progresso realizado']];
+    var groups = {}, order = [];
+    entries.forEach(function(e){
+      e.projects.forEach(function(p){
+        var name = p.name || '(sem nome)';
+        projRows.push([dateCell(e.date), name, num(p.hours, FMT.hours), text(p.progress)]);
+        var key = p.name ? p.key : '__sem_nome__';
+        if(!groups[key]){ groups[key] = {name: name, hours: 0, dates: {}, spellings: {}}; order.push(key); }
+        var g = groups[key];                   // grafia mais usada (em empate, a mais recente)
+        g.spellings[name] = (g.spellings[name] || 0) + 1;
+        if(g.spellings[name] >= (g.spellings[g.name] || 0)) g.name = name;
+        groups[key].hours += p.hours || 0;
+        groups[key].dates[e.date] = true;
+      });
+    });
+    var wsProj = XLSX.utils.aoa_to_sheet(projRows);
+    wsProj['!cols'] = fitColumns(projRows, [12, 18, 10, 30], [12, 40, 16, 70]);
+    if(projRows.length > 1) wsProj['!autofilter'] = {ref: 'A1:D' + projRows.length};
+    XLSX.utils.book_append_sheet(wb, wsProj, SHEET_PROJECTS);
+
+    // ----- Aba 3: Indicadores -----
+    var n = entries.length;
+    var last = n + 1;                       // última linha de dados na aba 1
+    var S = quoteSheet(SHEET_DAYS);
+    function rng(col){ return S + '!$' + col + '$2:$' + col + '$' + last; }
+    var rated = entries.filter(function(e){ return e.rating !== null; });
+    var withActual = entries.filter(function(e){ return e.actual !== null; });
+    var both = entries.filter(function(e){ return e.actual !== null && e.planned !== null && e.planned > 0; });
+    var totalPlanned = entries.reduce(function(a, e){ return a + (e.planned || 0); }, 0);
+    var totalActual = entries.reduce(function(a, e){ return a + (e.actual || 0); }, 0);
+    var avgRating = rated.length ? rated.reduce(function(a, e){ return a + e.rating; }, 0) / rated.length : null;
+    var avgActual = withActual.length ? totalActual / withActual.length : null;
+    var bothA = both.reduce(function(a, e){ return a + e.actual; }, 0);
+    var bothP = both.reduce(function(a, e){ return a + e.planned; }, 0);
+    var compliance = both.length ? bothA / bothP : null;
+
+    var projList = order.map(function(k){ return groups[k]; })
+      .sort(function(a, b){ return b.hours - a.hours || a.name.localeCompare(b.name, 'pt-BR'); });
+    var namedCount = order.filter(function(k){ return k !== '__sem_nome__'; }).length;
+
+    var PROJ_TABLE_START = 15;                // linha do cabeçalho "Projeto | Horas..."
+    var firstP = PROJ_TABLE_START + 1, lastP = PROJ_TABLE_START + projList.length;
+    var projNamesRange = '$A$' + firstP + ':$A$' + lastP;
+
+    var kpi = [
+      ['Checkout Diário – Luiza · Indicadores gerais'],
+      ['Período dos registros', n ? D.fmtBR(entries[0].date) + ' a ' + D.fmtBR(entries[n - 1].date) : '—'],
+      ['Gerado em', {t: 'n', v: nowSerial(), z: FMT.datetime}],
+      [],
+      ['Indicador', 'Valor', 'Como é calculado'],
+      ['Dias registrados', formula('COUNT(' + rng('A') + ')', n, FMT.int), 'Dias com checkout salvo (rascunhos automáticos não entram).'],
+      ['Média das notas', formula('IFERROR(AVERAGE(' + rng('P') + '),"")', avgRating, FMT.avg), 'Média das notas preenchidas; dias sem nota ficam de fora.'],
+      ['Total de horas planejadas', formula('SUM(' + rng('B') + ')', totalPlanned, FMT.hours), 'Soma da coluna "Horas planejadas".'],
+      ['Total de horas realizadas', formula('SUM(' + rng('C') + ')', totalActual, FMT.hours), 'Soma da coluna "Horas realizadas".'],
+      ['Média de horas realizadas por dia', formula('IFERROR(AVERAGE(' + rng('C') + '),"")', avgActual, FMT.hours), 'Só dias com horas realizadas informadas; dias sem checkout não contam como zero.'],
+      ['Percentual de cumprimento', formula('IFERROR(SUMIFS(' + rng('C') + ',' + rng('C') + ',"<>",' + rng('B') + ',">0")/SUMIFS(' + rng('B') + ',' + rng('B') + ',">0",' + rng('C') + ',"<>"),"")', compliance, FMT.pct),
+        'Horas realizadas ÷ planejadas, só nos dias com as duas informações.'],
+      ['Projetos trabalhados', projList.length ? formula('SUMPRODUCT(--(' + projNamesRange + '<>"(sem nome)"))', namedCount, FMT.int) : num(0, FMT.int), 'Nomes distintos de projetos (sem diferenciar maiúsculas).'],
+      [],
+      ['Horas por projeto'],
+      ['Projeto', 'Horas', 'Dias com registro', '% das horas']
+    ];
+    var P = quoteSheet(SHEET_PROJECTS);
+    var pLast = Math.max(2, projRows.length);
+    var projHoursTotal = projList.reduce(function(a, g){ return a + g.hours; }, 0);
+    projList.forEach(function(g, i){
+      var row = firstP + i;
+      kpi.push([
+        g.name,
+        formula('SUMPRODUCT((' + P + '!$B$2:$B$' + pLast + '=A' + row + ')*' + P + '!$C$2:$C$' + pLast + ')', g.hours, FMT.hours),
+        num(Object.keys(g.dates).length, FMT.int),
+        formula('IFERROR(B' + row + '/SUM($B$' + firstP + ':$B$' + lastP + '),"")', projHoursTotal ? g.hours / projHoursTotal : null, FMT.pct)
+      ]);
+    });
+    if(projList.length){
+      kpi.push(['Total', formula('SUM(B' + firstP + ':B' + lastP + ')', projHoursTotal, FMT.hours), null,
+        formula('IFERROR(SUM(D' + firstP + ':D' + lastP + '),"")', projHoursTotal ? 1 : null, FMT.pct)]);
+    } else {
+      kpi.push(['Nenhum projeto registrado.']);
+    }
+    var wsKpi = XLSX.utils.aoa_to_sheet(kpi);
+    wsKpi['!cols'] = [{wch: 36}, {wch: 14}, {wch: 18}, {wch: 14}];
+    XLSX.utils.book_append_sheet(wb, wsKpi, SHEET_KPI);
+    return wb;
+  }
+
+  // ---------- exportação ----------
+  async function exportXlsx(){
+    var entries = R.getAll();
+    if(!entries.length) return {result: 'empty'};
+    var XLSX = await loadLib();
+    var wb = buildWorkbook(XLSX, entries);
+    var data = XLSX.write(wb, {bookType: 'xlsx', type: 'array', compression: true});
+    var filename = 'checkout-luiza-' + D.today() + '.xlsx';
+    var file = new File([data], filename, {type: MIME});
+    var result = await R.shareOrDownload(file, filename);
+    return {result: result, days: entries.length};
+  }
+
+  document.addEventListener('click', async function(e){
+    var btn = e.target.closest && e.target.closest('.js-export-xlsx');
+    if(!btn) return;
+    var status = document.getElementById(btn.dataset.status);
+    var setStatus = function(msg){ if(status) status.textContent = msg; };
+    btn.disabled = true;
+    setStatus('Gerando planilha...');
+    try{
+      var out = await exportXlsx();
+      if(out.result === 'empty') setStatus('Ainda não há checkouts salvos para exportar.');
+      else if(out.result === 'shared') setStatus('Planilha com ' + out.days + (out.days === 1 ? ' dia' : ' dias') + ' pronta. Escolha Arquivos, Drive ou outro local para guardá-la.');
+      else if(out.result === 'downloaded') setStatus('Planilha com ' + out.days + (out.days === 1 ? ' dia' : ' dias') + ' salva nos downloads do aparelho.');
+      else setStatus('Exportação cancelada.');
+    }catch(err){
+      setStatus('Não foi possível gerar a planilha neste aparelho. Tente novamente.');
+    }finally{
+      btn.disabled = false;
+    }
+  });
+
+  document.addEventListener('checkout:tab', function(e){
+    var tab = e.detail && e.detail.tab;
+    if(tab === 'progress' || tab === 'history') preload();
+  });
+
+  // exposto para testes/depuração
+  window.CheckoutExport = {buildWorkbook: buildWorkbook, exportXlsx: exportXlsx, loadLib: loadLib};
+})();

@@ -1,7 +1,7 @@
-// v5: aba Projetos (projects.js e projects-ui.js).
-const CACHE='checkout-luiza-v5';
+// v6: bloqueio com biometria (lock.js). v5: aba Projetos.
+const CACHE='checkout-luiza-v6';
 const FILES=[
-  './','./index.html','./assets/css/style.css',
+  './','./index.html','./assets/css/style.css','./assets/js/lock.js',
   './assets/js/records.js','./assets/js/projects.js','./assets/js/app.js','./assets/js/progress.js',
   './assets/js/export-xlsx.js','./assets/js/projects-ui.js',
   './assets/vendor/xlsx.mini.min.js',
@@ -15,7 +15,7 @@ self.addEventListener('install',event=>{
 });
 
 self.addEventListener('activate',event=>{
-  // Apaga os caches das versões anteriores (checkout-luiza-v1 … v4).
+  // Apaga os caches das versões anteriores (checkout-luiza-v1 … v5).
   event.waitUntil(
     caches.keys()
       .then(keys=>Promise.all(keys.filter(key=>key!==CACHE).map(key=>caches.delete(key))))

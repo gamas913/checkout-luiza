@@ -892,3 +892,32 @@ input[type="search"]:focus{outline:none;border-color:var(--accent);box-shadow:0 
 @media (min-width:561px) and (max-width:900px){
   .pj-kpis{grid-template-columns:repeat(3,minmax(0,1fr));}
 }
+
+/* =====================================================================
+   Bloqueio do app
+   ===================================================================== */
+.lock-screen{display:none;}
+html.is-locked body > *:not(.lock-screen){display:none !important;}
+html.is-locked .lock-screen{
+  display:flex;position:fixed;inset:0;z-index:100;align-items:center;justify-content:center;
+  padding:calc(24px + env(safe-area-inset-top)) 20px calc(24px + env(safe-area-inset-bottom));
+  background:var(--dusk);overflow:auto;
+}
+.lock-card{width:100%;max-width:380px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:10px;}
+.lock-icon{width:56px;height:56px;padding:13px;border-radius:18px;background:rgba(255,255,255,.8);fill:none;stroke:var(--accent);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;box-shadow:0 6px 20px rgba(88,86,214,.18);margin-bottom:6px;}
+.lock-kicker{margin:0;font-size:15px;color:var(--ink-2);}
+.lock-card h1{font-size:30px;font-weight:700;letter-spacing:-.4px;}
+.lock-text{margin:0 0 12px;font-size:16px;color:var(--ink-2);max-width:30ch;}
+.lock-card .btn-save{width:100%;}
+.lock-link{margin-top:4px;min-height:44px;}
+.lock-form{width:100%;display:flex;flex-direction:column;gap:10px;margin-top:6px;}
+.lock-form input{text-align:center;letter-spacing:.08em;}
+.lock-msg{min-height:22px;margin:6px 0 0;font-size:15px;color:var(--red);max-width:34ch;}
+.lock-msg:empty{display:none;}
+.lock-settings{margin-top:16px;padding-top:16px;border-top:.5px solid var(--hair);}
+.lock-set-title{display:flex;align-items:center;gap:8px;font-size:17px;font-weight:600;margin:0 0 4px;}
+.lock-settings .backup-actions{margin-top:12px;}
+.lock-timeout{max-width:320px;}
+.lock-set-msg{margin:10px 0 0;font-size:14.5px;color:var(--green);}
+.lock-set-msg:empty{display:none;}
+.lock-set-msg.is-error{color:var(--red);}

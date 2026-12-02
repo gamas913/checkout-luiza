@@ -1,4 +1,4 @@
-# Checkout Diário – Luiza (PWA v5)
+# Checkout Diário – Luiza (PWA v6)
 
 Diário de produtividade pessoal que funciona no próprio aparelho, offline, instalável como aplicativo.
 Quatro áreas que usam os mesmos dados:
@@ -13,6 +13,24 @@ Quatro áreas que usam os mesmos dados:
 - Exporta e restaura backup completo em JSON (agora com os projetos).
 - Exporta tudo para Excel (.xlsx).
 - Funciona offline depois da primeira abertura e avisa quando há uma versão nova.
+- Pode pedir a biometria do celular para abrir (novo na v6).
+
+## Bloqueio com biometria
+Ative em **Novo checkout → Seus dados → Bloqueio do app**.
+- O app cria uma passkey neste aparelho. Para abrir, o próprio celular confere a digital, o rosto ou o PIN;
+  o app nunca recebe a biometria. Vale qualquer digital ou rosto cadastrado no celular.
+- Um **código de acesso** (mínimo 6 caracteres) abre o app quando a biometria falha, quando a passkey é apagada
+  ou em navegadores sem biometria. Só um hash do código é guardado (PBKDF2-SHA256, 210 mil iterações).
+  Depois de 5 erros seguidos, o app passa a esperar antes de aceitar novas tentativas.
+- O app bloqueia ao abrir e de novo depois de um tempo fora dele (imediatamente, 1, 5 ou 15 minutos).
+  Bloquear não recarrega a página: o que estiver sendo digitado continua lá.
+- Dá para bloquear na hora, trocar o código, cadastrar a biometria de novo e desativar.
+- A configuração fica em `checkout-lock`, só neste aparelho: não vai para o backup e não é apagada por
+  "Apagar todos os dados".
+- **Limite:** é uma trava de acesso, não criptografia. Protege de quem pega o celular desbloqueado, mas os dados
+  continuam sem criptografia no navegador, e os arquivos de backup continuam legíveis por quem os tiver.
+- Guardem o código: sem a biometria e sem o código, não há como abrir o app naquele aparelho
+  (os dados só voltariam por um backup).
 
 ## Aba Projetos
 **Visão geral**
@@ -56,7 +74,8 @@ Chaves no `localStorage` (as três primeiras não mudaram):
 | `checkout:AAAA-MM-DD` | checkout finalizado do dia (inalterado) |
 | `checkout:draft:AAAA-MM-DD` | rascunho automático (nunca cria projetos) |
 | `checkout:projects` | catálogo legado de nomes, mantido por compatibilidade |
-| `checkout:project-entities` | **novo**: array de projetos |
+| `checkout:project-entities` | array de projetos (v5) |
+| `checkout-lock` | configuração do bloqueio deste aparelho (v6); fora dos backups |
 
 Cada projeto:
 ```js
@@ -128,9 +147,10 @@ Os checkouts originais não são alterados.
 ## Estrutura
 ```
 index.html
-service-worker.js              cache offline (checkout-luiza-v5)
+service-worker.js              cache offline (checkout-luiza-v6)
 manifest.webmanifest
 assets/css/style.css
+assets/js/lock.js              bloqueio com biometria e código de acesso
 assets/js/records.js           leitura dos checkouts válidos + compartilhar/baixar arquivos
 assets/js/projects.js          ProjectManager: dados dos projetos, migração, cálculos, backup
 assets/js/app.js               formulário, histórico, backups, navegação, PWA

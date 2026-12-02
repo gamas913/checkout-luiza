@@ -1,4 +1,4 @@
-# Checkout Diário – Luiza (PWA v6)
+# Checkout Diário – Luiza (PWA v7)
 
 Diário de produtividade pessoal que funciona no próprio aparelho, offline, instalável como aplicativo.
 Quatro áreas que usam os mesmos dados:
@@ -13,10 +13,19 @@ Quatro áreas que usam os mesmos dados:
 - Exporta e restaura backup completo em JSON (agora com os projetos).
 - Exporta tudo para Excel (.xlsx).
 - Funciona offline depois da primeira abertura e avisa quando há uma versão nova.
-- Pode pedir a biometria do celular para abrir (novo na v6).
+- Pode pedir a biometria do celular para abrir (v6).
+- Backup e bloqueio ficam no painel **Ajustes**, fora da tela inicial (v7).
+
+## Ajustes
+O botão **Ajustes**, no topo de todas as abas, abre um painel lateral (tela cheia no celular) com:
+- **Seus dados**: baixar e restaurar o backup completo, com a data do último backup feito neste aparelho.
+- **Bloqueio do app** (veja abaixo).
+
+O painel fecha pelo botão Fechar, pela tecla Esc, tocando fora dele ou com o botão voltar do celular.
+Se há checkouts e nenhum backup nos últimos 30 dias, um ponto laranja aparece no botão Ajustes.
 
 ## Bloqueio com biometria
-Ative em **Novo checkout → Seus dados → Bloqueio do app**.
+Ative em **Ajustes → Bloqueio do app**.
 - O app cria uma passkey neste aparelho. Para abrir, o próprio celular confere a digital, o rosto ou o PIN;
   o app nunca recebe a biometria. Vale qualquer digital ou rosto cadastrado no celular.
 - Um **código de acesso** (mínimo 6 caracteres) abre o app quando a biometria falha, quando a passkey é apagada
@@ -76,6 +85,7 @@ Chaves no `localStorage` (as três primeiras não mudaram):
 | `checkout:projects` | catálogo legado de nomes, mantido por compatibilidade |
 | `checkout:project-entities` | array de projetos (v5) |
 | `checkout-lock` | configuração do bloqueio deste aparelho (v6); fora dos backups |
+| `checkout-backup-last` | data do último backup baixado neste aparelho (v7); fora dos backups |
 
 Cada projeto:
 ```js
@@ -147,7 +157,7 @@ Os checkouts originais não são alterados.
 ## Estrutura
 ```
 index.html
-service-worker.js              cache offline (checkout-luiza-v6)
+service-worker.js              cache offline (checkout-luiza-v7)
 manifest.webmanifest
 assets/css/style.css
 assets/js/lock.js              bloqueio com biometria e código de acesso

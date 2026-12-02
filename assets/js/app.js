@@ -449,6 +449,7 @@
 
   // ---------- project catalog, backup and autosave ----------
   var PROJECTS_KEY = 'checkout:projects';
+  var BACKUP_LAST_KEY = 'checkout-backup-last';   // fora do prefixo "checkout:": não entra no backup
   var DRAFT_KEY = 'checkout:draft:';
   function getProjectCatalog(){
     try{return JSON.parse(localStorage.getItem(PROJECTS_KEY) || '[]');}catch(e){return [];}
@@ -487,6 +488,7 @@
     try{ updateCatalogFromEntry(data); }catch(e){}
     var ok=await originalSaveEntry();
     if(!ok) return false;                       // falhou: o rascunho continua guardado
+    renderBackupInfo();
     try{ localStorage.removeItem(DRAFT_KEY + data.date); }catch(e){}
     // Projetos novos digitados no checkout viram projetos na aba Projetos.
     if(window.ProjectManager){ try{ ProjectManager.sync(); }catch(e){} renderProjectSuggestions(); }
@@ -521,6 +523,7 @@
     status.textContent='Preparando backup...';
     try{
       var result=await exportJsonFile(buildBackup(),'backup-checkout-luiza-'+todayStr()+'.json');
+      if(result==='shared' || result==='downloaded'){ try{ localStorage.setItem(BACKUP_LAST_KEY, new Date().toISOString()); }catch(e){} renderBackupInfo(); }
       if(result==='shared') status.textContent='Escolha Arquivos, Drive ou outro local para guardar o backup.';
       else if(result==='downloaded') status.textContent='Backup salvo nos downloads do aparelho.';
       else status.textContent='Backup cancelado.';
@@ -577,6 +580,56 @@
   });
   renderProjectSuggestions();
   if(window.ProjectManager) ProjectManager.onChange(renderProjectSuggestions);
+
+  // ---------- painel de Ajustes (backup e bloqueio) ----------
+  // Fica fora da tela inicial; abre pelo botão "Ajustes" no topo. O botão voltar do
+  // celular fecha o painel. Um ponto no botão lembra quando o backup está atrasado.
+  var settingsPanel=document.getElementById('settings-panel');
+  var settingsBtn=document.getElementById('open-settings');
+  function renderBackupInfo(){
+    var info=document.getElementById('backup-last'), dot=document.getElementById('settings-dot');
+    if(!info || !dot) return;
+    var hasData=false;
+    for(var i=0;i<localStorage.length;i++){ if(CheckoutRecords.isEntryKey(localStorage.key(i))){ hasData=true; break; } }
+    var last=null; try{ last=localStorage.getItem(BACKUP_LAST_KEY); }catch(e){}
+    var lastDay=last && !isNaN(Date.parse(last)) ? CheckoutRecords.date.toISO(new Date(last)) : '';
+    var days=lastDay ? CheckoutRecords.date.daysBetween(lastDay, todayStr()) : null;
+    var stale=hasData && (!lastDay || days>=30);
+    info.textContent = !hasData ? '' : lastDay
+      ? 'Último backup neste aparelho: '+fmtDateBR(lastDay)+(days<=0?' (hoje)':' (há '+days+(days===1?' dia)':' dias)'))
+      : 'Nenhum backup feito neste aparelho ainda.';
+    info.classList.toggle('is-stale', stale);
+    dot.hidden=!stale;
+    settingsBtn.setAttribute('aria-label','Ajustes: backup e bloqueio do app'+(stale?' (backup pendente)':''));
+  }
+  function openSettings(){
+    if(!settingsPanel || settingsPanel.open) return;
+    renderBackupInfo();
+    if(typeof settingsPanel.showModal==='function') settingsPanel.showModal(); else settingsPanel.setAttribute('open','');
+    try{ history.pushState(Object.assign({}, history.state||{}, {settings:true}), '', location.href); }catch(e){}
+  }
+  function closeSettings(){
+    if(!settingsPanel || !settingsPanel.open) return;
+    if(typeof settingsPanel.close==='function') settingsPanel.close(); else { settingsPanel.removeAttribute('open'); settingsPanel.dispatchEvent(new Event('close')); }
+  }
+  if(settingsPanel && settingsBtn){
+    settingsBtn.addEventListener('click', openSettings);
+    document.getElementById('close-settings').addEventListener('click', closeSettings);
+    // toque fora do painel (no fundo escurecido) fecha
+    settingsPanel.addEventListener('click', function(e){
+      if(e.target!==settingsPanel) return;
+      var r=settingsPanel.getBoundingClientRect();
+      if(e.clientX<r.left || e.clientX>r.right || e.clientY<r.top || e.clientY>r.bottom) closeSettings();
+    });
+    settingsPanel.addEventListener('close', function(){
+      if(history.state && history.state.settings){ try{ history.back(); }catch(e){} }
+      if(!document.documentElement.classList.contains('is-locked')) settingsBtn.focus();
+    });
+    window.addEventListener('popstate', function(){
+      if(settingsPanel.open && !(history.state && history.state.settings)) closeSettings();
+    });
+    renderBackupInfo();
+  }
 
   // ---------- pontos de integração usados pela aba Projetos ----------
   function showTab(tab){

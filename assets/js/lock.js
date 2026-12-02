@@ -111,6 +111,8 @@
   function isLocked(){ return html.classList.contains('is-locked'); }
   function lock(){
     var cfg = load(); if(!cfg) return;
+    // fecha painéis abertos (um <dialog> modal deixaria a tela de bloqueio inativa)
+    Array.prototype.forEach.call(document.querySelectorAll('dialog[open]'), function(d){ if(d.close) d.close(); });
     html.classList.add('is-locked');
     if(document.activeElement && document.activeElement.blur) document.activeElement.blur();
     setMsg('');

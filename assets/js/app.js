@@ -31,15 +31,24 @@
   }
 
   // ---------- tabs ----------
+  var VIEWS = {form:'view-form', history:'view-history', progress:'view-progress'};
   var tabBtns = document.querySelectorAll('.tab-btn');
   for(var t=0;t<tabBtns.length;t++){
     tabBtns[t].addEventListener('click', function(e){
-      for(var i=0;i<tabBtns.length;i++) tabBtns[i].classList.remove('active');
+      for(var i=0;i<tabBtns.length;i++){
+        tabBtns[i].classList.remove('active');
+        tabBtns[i].setAttribute('aria-selected', 'false');
+      }
       e.currentTarget.classList.add('active');
+      e.currentTarget.setAttribute('aria-selected', 'true');
       var tab = e.currentTarget.dataset.tab;
-      document.getElementById('view-form').hidden = tab !== 'form';
-      document.getElementById('view-history').hidden = tab !== 'history';
+      for(var key in VIEWS){
+        var view = document.getElementById(VIEWS[key]);
+        if(view) view.hidden = tab !== key;
+      }
       if(tab === 'history') renderHistory();
+      // A aba Progresso (progress.js) escuta este evento para se atualizar.
+      document.dispatchEvent(new CustomEvent('checkout:tab', {detail:{tab:tab}}));
     });
   }
 
@@ -322,7 +331,9 @@
     var stats = document.getElementById('stats-summary');
     list.innerHTML = '<p class="empty-state">Carregando histórico...</p>';
     try{
-      var keys=[]; for(var ii=0;ii<localStorage.length;ii++){var k=localStorage.key(ii); if(k&&k.indexOf(STORAGE_PREFIX)===0) keys.push(k);}
+      // Apenas checkouts finalizados ("checkout:AAAA-MM-DD"): rascunhos automáticos
+      // e o catálogo de projetos usam o mesmo prefixo e não entram no histórico.
+      var keys=[]; for(var ii=0;ii<localStorage.length;ii++){var k=localStorage.key(ii); if(CheckoutRecords.isEntryKey(k)) keys.push(k);}
       var dates = keys.map(function(k){ return k.replace(STORAGE_PREFIX, ''); }).sort().reverse();
 
       if(dates.length === 0){
@@ -336,7 +347,10 @@
       var entries = [];
       for(var i=0;i<dates.length;i++){
         var e = await loadEntry(dates[i]);
-        if(e) entries.push(e);
+        if(e && typeof e === 'object' && !Array.isArray(e)){
+          if(!e.date) e.date = dates[i]; // só em memória, para exibir checkouts antigos sem o campo
+          entries.push(e);
+        }
       }
 
       var ratings = [];
@@ -401,31 +415,12 @@
 
   // Exporta arquivos de forma compatível com Android/PWA e desktop.
   // No celular, abre a folha de compartilhamento para salvar em Arquivos ou Drive.
+  // O mecanismo de compartilhar/baixar fica em records.js para ser reutilizado
+  // também pela exportação Excel; o comportamento é o mesmo de antes.
   async function exportJsonFile(data, filename){
     var json=JSON.stringify(data,null,2);
     var file=new File([json],filename,{type:'application/json'});
-
-    if(navigator.share && (!navigator.canShare || navigator.canShare({files:[file]}))){
-      try{
-        await navigator.share({files:[file],title:filename});
-        return 'shared';
-      }catch(err){
-        if(err && err.name==='AbortError') return 'cancelled';
-        // Se o compartilhamento falhar, tenta o download tradicional abaixo.
-      }
-    }
-
-    var url=URL.createObjectURL(file);
-    var a=document.createElement('a');
-    a.href=url;
-    a.download=filename;
-    a.rel='noopener';
-    a.style.display='none';
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(function(){URL.revokeObjectURL(url);},5000);
-    return 'downloaded';
+    return CheckoutRecords.shareOrDownload(file, filename);
   }
 
   document.addEventListener('click',async function(e){

@@ -1,4 +1,4 @@
-const CACHE='checkout-luiza-v4';
+const CACHE='checkout-luiza-v3';
 const FILES=[
   './','./index.html','./assets/css/style.css',
   './assets/js/records.js','./assets/js/app.js','./assets/js/progress.js','./assets/js/export-xlsx.js',

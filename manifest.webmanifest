@@ -3,8 +3,8 @@
   "short_name": "Checkout Luiza",
   "start_url": "./index.html",
   "display": "standalone",
-  "background_color": "#FFFFFF",
-  "theme_color": "#FFFFFF",
+  "background_color": "#2A3248",
+  "theme_color": "#1B2130",
   "lang": "pt-BR",
   "icons": [
     {

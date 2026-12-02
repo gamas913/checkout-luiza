@@ -16,11 +16,11 @@
   var D = R.date;
 
   var COLOR = {
-    primary: '#5856D6',   // índigo de ação (realizado, notas, produtividade)
-    planned: '#E07B39',   // laranja suave (planejado)
-    grid: '#E3E3E8',
-    ref: '#8E8E93',
-    surface: '#F5F5F7'    // cor do bloco onde o gráfico fica (anel entre colunas)
+    primary: '#34508F',   // série principal (realizado, notas, produtividade)
+    planned: '#B97D22',   // dourado da identidade (planejado)
+    grid: '#DEE1DC',
+    axis: '#8B90A3',
+    surface: '#F3F4F0'
   };
   var MONTHS = ['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
   var PERIOD_LABELS = {
@@ -296,7 +296,7 @@
     // linha de referência
     if(cfg.ref && cfg.ref.value !== null && cfg.ref.value <= yMax){
       var ry = r1(y(cfg.ref.value)) + 0.5;
-      svg += '<line x1="' + ml + '" x2="' + (W - mr) + '" y1="' + ry + '" y2="' + ry + '" stroke="' + COLOR.ref + '" stroke-width="1" opacity=".7"/>';
+      svg += '<line x1="' + ml + '" x2="' + (W - mr) + '" y1="' + ry + '" y2="' + ry + '" stroke="#5B6178" stroke-width="1" opacity=".55"/>';
     }
     // rótulos do eixo X
     var maxLabels = Math.max(2, Math.floor(pw / 54));
@@ -386,9 +386,9 @@
       current = i;
       var x = cx(i);
       if(cfg.type === 'columns'){
-        layer.innerHTML = '<rect x="' + r1(ml + sw * i) + '" y="' + mt + '" width="' + r1(sw) + '" height="' + ph + '" fill="#000" opacity=".045" rx="4"/>';
+        layer.innerHTML = '<rect x="' + r1(ml + sw * i) + '" y="' + mt + '" width="' + r1(sw) + '" height="' + ph + '" fill="#1B2130" opacity=".06" rx="3"/>';
       } else {
-        layer.innerHTML = '<line x1="' + r1(x) + '" x2="' + r1(x) + '" y1="' + mt + '" y2="' + (mt + ph) + '" stroke="' + COLOR.ref + '" stroke-width="1" opacity=".6"/>';
+        layer.innerHTML = '<line x1="' + r1(x) + '" x2="' + r1(x) + '" y1="' + mt + '" y2="' + (mt + ph) + '" stroke="#5B6178" stroke-width="1" opacity=".5"/>';
       }
       var info = cfg.tip(i);
       tip.textContent = '';
@@ -631,7 +631,7 @@
     var maxH = Math.max.apply(null, items.map(function(i){ return i.amount; }));
     var total = m.projectHours;
     var sub = total > 0
-      ? fmtHours(total) + ' registradas nos projetos' + (m.actualDays ? ' (de ' + fmtHours(m.totalActual) + ' realizadas no período)' : '') + '.'
+      ? fmtHours(total) + ' registradas nos projetos' + (m.actualDays ? ' (o dia somou ' + fmtHours(m.totalActual) + ' realizadas)' : '') + '.'
       : 'Os projetos do período não têm horas informadas.';
     el.innerHTML = '<p class="chart-sub">' + esc(sub) + '</p>' + barList(items, {
       base: maxH, track: false,

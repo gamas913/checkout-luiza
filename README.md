@@ -1,4 +1,4 @@
-# Checkout Diário – Luiza (PWA v4)
+# Checkout Diário – Luiza (PWA v3)
 
 ## O que esta versão faz
 - Salva checkouts no próprio aparelho.
@@ -9,12 +9,6 @@
 - Pode ser instalada como aplicativo no celular ou computador.
 - **Novo:** aba **Progresso**, com indicadores, gráficos de evolução e análise de comportamento.
 - **Novo:** botão **Exportar para Excel (.xlsx)**, nas abas Histórico e Progresso.
-
-## Visual
-- Fundo branco com blocos cinza-claro, inspirado no iOS, e um degradê de fim de tarde no topo.
-- Fontes do próprio sistema (San Francisco no iPhone/Mac, Roboto no Android): nada é baixado da internet.
-- No celular as abas ficam numa barra fixa embaixo; em telas largas viram um controle segmentado.
-- Campos com 17px de fonte, para o iPhone não dar zoom ao tocar.
 
 ## Aba Progresso
 - Filtros: últimos 7 dias, últimos 30 dias, este mês, mês anterior, todo o período e intervalo personalizado.
@@ -45,7 +39,7 @@ caso contrário, é baixado — o mesmo mecanismo do backup JSON.
 ## Estrutura
 ```
 index.html
-service-worker.js            cache offline (versão checkout-luiza-v4)
+service-worker.js            cache offline (versão checkout-luiza-v3)
 manifest.webmanifest
 assets/css/style.css
 assets/js/records.js         leitura dos checkouts válidos + compartilhar/baixar arquivos

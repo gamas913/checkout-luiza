@@ -109,39 +109,61 @@
     </div>
 
     <div class="card">
-      <h2><span class="step">3</span> Tarefa mais evitada hoje</h2>
+      <h2><span class="step">3</span> O que foi entregue hoje?</h2>
       <div class="field">
-        <textarea id="avoided-task" rows="2" placeholder="Qual tarefa você mais estava evitando?"></textarea>
+        <textarea id="delivered" rows="3" placeholder="O que efetivamente saiu da sua mão hoje?"></textarea>
       </div>
-
-      <label class="sub-label">Consegui começar essa tarefa?</label>
-      <div class="choice-row" id="avoided-started">
-        <button type="button" class="choice-btn" data-value="sim">Sim</button>
-        <button type="button" class="choice-btn" data-value="nao">Não</button>
-      </div>
-      <div class="conditional" id="avoided-time-wrap" hidden>
-        <div class="field">
-          <label for="avoided-time">Por quanto tempo trabalhei nela?</label>
-          <input type="text" id="avoided-time" placeholder="Ex: 45 minutos">
-        </div>
-      </div>
-
-      <label class="sub-label">O que tornou essa tarefa difícil de começar?</label>
-      <div class="checkbox-grid" id="avoided-reasons">
-        <label class="checkbox-item"><input type="checkbox" value="grande"> Parecia muito grande</label>
-        <label class="checkbox-item"><input type="checkbox" value="por_onde"> Não sabia por onde começar</label>
-        <label class="checkbox-item"><input type="checkbox" value="cansada"> Estava cansada</label>
-        <label class="checkbox-item"><input type="checkbox" value="distraiu"> Me distraí facilmente</label>
-        <label class="checkbox-item"><input type="checkbox" value="esperando"> Esperando alguém responder</label>
-        <label class="checkbox-item"><input type="checkbox" value="perfeccionismo"> Perfeccionismo</label>
-        <label class="checkbox-item"><input type="checkbox" value="outro" data-other-toggle="avoided"> Outro</label>
-      </div>
-      <input type="text" class="other-input" id="avoided-other" placeholder="Descreva o outro motivo..." hidden>
     </div>
 
     <div class="card">
-      <h2><span class="step">4</span> O que me atrapalhou hoje?</h2>
+      <h2><span class="step">4</span> Evitei alguma tarefa hoje?</h2>
+      <p class="hint">Nem tudo que ficou para depois foi evitado: pode só não estar no planejamento ou não ter dado tempo.</p>
+      <div class="choice-row is-wide" id="avoided-any">
+        <button type="button" class="choice-btn" data-value="nao">Não evitei nada</button>
+        <button type="button" class="choice-btn" data-value="sim">Evitei, sim</button>
+      </div>
+      <p class="celebrate" id="avoided-celebrate" hidden>Yay! Encarar o dia sem fugir de nada conta muito. 🎉</p>
+
+      <div class="conditional plain" id="avoided-details" hidden>
+        <div class="field">
+          <label for="avoided-task">Qual tarefa eu mais evitei?</label>
+          <textarea id="avoided-task" rows="2"></textarea>
+        </div>
+
+        <label class="sub-label">Consegui começar essa tarefa?</label>
+        <div class="choice-row" id="avoided-started">
+          <button type="button" class="choice-btn" data-value="sim">Sim</button>
+          <button type="button" class="choice-btn" data-value="nao">Não</button>
+        </div>
+        <div class="conditional" id="avoided-time-wrap" hidden>
+          <div class="field">
+            <label for="avoided-time">Por quanto tempo trabalhei nela?</label>
+            <input type="text" id="avoided-time" placeholder="Ex: 45 minutos">
+          </div>
+        </div>
+
+        <label class="sub-label">O que tornou essa tarefa difícil de começar?</label>
+        <div class="checkbox-grid" id="avoided-reasons">
+          <label class="checkbox-item"><input type="checkbox" value="ansiedade"> Ansiedade</label>
+          <label class="checkbox-item"><input type="checkbox" value="grande"> Parecia muito grande</label>
+          <label class="checkbox-item"><input type="checkbox" value="por_onde"> Não sabia por onde começar</label>
+          <label class="checkbox-item"><input type="checkbox" value="cansada"> Estava cansada</label>
+          <label class="checkbox-item"><input type="checkbox" value="distraiu"> Me distraí facilmente</label>
+          <label class="checkbox-item"><input type="checkbox" value="esperando"> Esperando alguém responder</label>
+          <label class="checkbox-item"><input type="checkbox" value="perfeccionismo"> Perfeccionismo</label>
+          <label class="checkbox-item"><input type="checkbox" value="outro" data-other-toggle="avoided"> Outro</label>
+        </div>
+        <input type="text" class="other-input" id="avoided-other" placeholder="Descreva o outro motivo..." hidden>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2><span class="step">5</span> Algo me atrapalhou hoje?</h2>
       <div class="checkbox-grid" id="distractions">
+        <label class="checkbox-item is-nothing"><input type="checkbox" value="nada" data-exclusive> Nada me atrapalhou :D</label>
+        <label class="checkbox-item"><input type="checkbox" value="ansiedade"> Ansiedade</label>
+        <label class="checkbox-item"><input type="checkbox" value="saude"> Questão de saúde (cólica, dor, gripe…)</label>
+        <label class="checkbox-item"><input type="checkbox" value="hiperfoco"> Hiperfoco em algo fora do trabalho</label>
         <label class="checkbox-item"><input type="checkbox" value="instagram"> Instagram / Redes sociais</label>
         <label class="checkbox-item"><input type="checkbox" value="celular"> Celular</label>
         <label class="checkbox-item"><input type="checkbox" value="conversas"> Conversas</label>
@@ -152,34 +174,53 @@
         <label class="checkbox-item"><input type="checkbox" value="outro" data-other-toggle="distractions"> Outro</label>
       </div>
       <input type="text" class="other-input" id="distractions-other" placeholder="Descreva o outro motivo..." hidden>
+      <p class="celebrate" id="distractions-celebrate" hidden>Yay! Um dia sem tropeços. :D</p>
     </div>
 
     <div class="card">
-      <h2><span class="step">5</span> O que foi entregue hoje?</h2>
-      <div class="field">
-        <textarea id="delivered" rows="3" placeholder="O que efetivamente saiu da sua mão hoje?"></textarea>
+      <h2><span class="step">6</span> Como eu estive hoje?</h2>
+      <label class="sub-label">Quanto fiquei ansiosa?</label>
+      <div class="choice-row is-scale" id="anxiety-level">
+        <button type="button" class="choice-btn" data-value="0">Nada</button>
+        <button type="button" class="choice-btn" data-value="1">Pouco</button>
+        <button type="button" class="choice-btn" data-value="2">Médio</button>
+        <button type="button" class="choice-btn" data-value="3">Bastante</button>
+        <button type="button" class="choice-btn" data-value="4">Muito</button>
       </div>
-    </div>
+      <div class="conditional plain" id="regulation-wrap" hidden>
+        <label class="sub-label">Consegui me autorregular?</label>
+        <div class="choice-row is-scale" id="regulated">
+          <button type="button" class="choice-btn" data-value="sim">Sim</button>
+          <button type="button" class="choice-btn" data-value="parcial">Em parte</button>
+          <button type="button" class="choice-btn" data-value="nao">Não</button>
+        </div>
+        <label class="sub-label">O que fiz para me autorregular?</label>
+        <div class="checkbox-grid" id="regulation-actions">
+          <label class="checkbox-item"><input type="checkbox" value="respiracao"> Respiração</label>
+          <label class="checkbox-item"><input type="checkbox" value="pausa"> Fiz uma pausa</label>
+          <label class="checkbox-item"><input type="checkbox" value="movimento"> Me movimentei / caminhei</label>
+          <label class="checkbox-item"><input type="checkbox" value="conversa"> Conversei com alguém</label>
+          <label class="checkbox-item"><input type="checkbox" value="musica"> Música</label>
+          <label class="checkbox-item"><input type="checkbox" value="meditacao"> Meditação</label>
+          <label class="checkbox-item"><input type="checkbox" value="cuidado"> Comi, bebi água, descansei</label>
+          <label class="checkbox-item"><input type="checkbox" value="outro" data-other-toggle="regulation"> Outro</label>
+        </div>
+        <input type="text" class="other-input" id="regulation-other" placeholder="O que mais ajudou?" hidden>
+      </div>
 
-    <div class="card">
-      <h2><span class="step">6</span> Existe algum projeto parado?</h2>
-      <div class="choice-row" id="stalled-project">
-        <button type="button" class="choice-btn" data-value="nao">Não</button>
-        <button type="button" class="choice-btn" data-value="sim">Sim</button>
+      <div class="row-2 sleep-row">
+        <div class="field">
+          <label for="sleep-hours">Quantas horas dormi?</label>
+          <input type="number" id="sleep-hours" min="0" max="24" step="0.5" inputmode="decimal" placeholder="7.5">
+        </div>
       </div>
-      <div class="conditional" id="stalled-fields" hidden>
-        <div class="field">
-          <label for="stalled-name">Projeto</label>
-          <input type="text" id="stalled-name" placeholder="Nome do projeto">
-        </div>
-        <div class="field">
-          <label for="stalled-days">Há quantos dias sem avanço?</label>
-          <input type="number" id="stalled-days" min="0" placeholder="0">
-        </div>
-        <div class="field">
-          <label for="stalled-reason">Por quê?</label>
-          <textarea id="stalled-reason" rows="2"></textarea>
-        </div>
+      <label class="sub-label">Como foi o sono?</label>
+      <div class="choice-row is-scale" id="sleep-quality">
+        <button type="button" class="choice-btn" data-value="1">Péssimo</button>
+        <button type="button" class="choice-btn" data-value="2">Ruim</button>
+        <button type="button" class="choice-btn" data-value="3">Ok</button>
+        <button type="button" class="choice-btn" data-value="4">Bom</button>
+        <button type="button" class="choice-btn" data-value="5">Ótimo</button>
       </div>
     </div>
 
@@ -207,6 +248,10 @@
       <div class="field">
         <label for="small-win">Uma pequena vitória de hoje</label>
         <textarea id="small-win" rows="2"></textarea>
+      </div>
+      <div class="field">
+        <label for="good-thing">Algo bom que aconteceu hoje, além do trabalho</label>
+        <textarea id="good-thing" rows="2"></textarea>
       </div>
       <div class="field">
         <label for="improvement">Uma melhoria para amanhã</label>
@@ -275,6 +320,30 @@
       </section>
 
       <section class="card">
+        <h2>Bem-estar e sono</h2>
+        <p class="empty-inline" id="wellbeing-empty" hidden>Ainda não há respostas de bem-estar neste período. Elas aparecem aqui quando você preenche “Como eu estive hoje?” no checkout.</p>
+        <div id="wellbeing-body">
+          <div class="kpi-grid wellbeing-kpis" id="wellbeing-kpis"></div>
+          <div class="chart-block">
+            <h3>Ansiedade</h3>
+            <p class="chart-sub" id="chart-anxiety-sub"></p>
+            <div class="chart" id="chart-anxiety"></div>
+          </div>
+          <div class="chart-block">
+            <h3>Horas de sono</h3>
+            <p class="chart-sub" id="chart-sleep-sub"></p>
+            <div class="chart" id="chart-sleep"></div>
+          </div>
+          <div class="chart-block">
+            <h3>Qualidade do sono</h3>
+            <p class="chart-sub" id="chart-sleepq-sub"></p>
+            <div class="chart" id="chart-sleepq"></div>
+          </div>
+          <div class="insight-block" id="insight-regulation"></div>
+        </div>
+      </section>
+
+      <section class="card">
         <h2>Tempo por projeto</h2>
         <div id="projects-breakdown"></div>
       </section>
@@ -284,12 +353,11 @@
         <div class="insight-block" id="insight-distractions"></div>
         <div class="insight-block" id="insight-reasons"></div>
         <div class="insight-block" id="insight-avoided"></div>
-        <div class="insight-block" id="insight-stalled"></div>
         <div class="insight-block" id="insight-reflection"></div>
       </section>
 
       <section class="card">
-        <h2>Vitórias e melhorias</h2>
+        <h2>O lado bom</h2>
         <div id="wins-block"></div>
       </section>
     </div>

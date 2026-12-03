@@ -104,7 +104,10 @@
       'Data', 'Horas planejadas', 'Horas realizadas', 'Tarefa evitada', 'Tarefa iniciada?',
       'Tempo na tarefa evitada', 'Motivos da dificuldade', 'Distrações', 'Entregas realizadas',
       'Projeto parado?', 'Projeto parado', 'Dias sem avanço', 'Motivo da paralisação',
-      'Prioridade de amanhã', 'Reflexão do dia', 'Nota do dia', 'Pequena vitória', 'Melhoria para amanhã'
+      'Prioridade de amanhã', 'Reflexão do dia', 'Nota do dia', 'Pequena vitória', 'Melhoria para amanhã',
+      // novas colunas no fim, para não mudar a posição das antigas (fórmulas e filtros continuam valendo)
+      'Evitou alguma tarefa?', 'Ansiedade (0 a 4)', 'Ansiedade', 'Conseguiu se autorregular?', 'O que fez para se autorregular',
+      'Horas de sono', 'Qualidade do sono (1 a 5)', 'Qualidade do sono', 'Algo bom além do trabalho'
     ];
     var dayRows = [dayHeader];
     entries.forEach(function(e){
@@ -128,11 +131,20 @@
         e.reflection ? R.label('reflection', e.reflection) : null,
         num(e.rating, FMT.int),
         text(e.smallWin),
-        text(e.improvement)
+        text(e.improvement),
+        yesNo(e.avoidedAny),
+        num(e.anxiety, FMT.int),
+        e.anxiety !== null ? R.label('anxiety', String(e.anxiety)) : null,
+        e.regulated ? R.label('regulated', e.regulated) : null,
+        labels(e.regulationActions, 'regulationActions', e.regulationOther),
+        num(e.sleepHours, FMT.hours),
+        num(e.sleepQuality, FMT.int),
+        e.sleepQuality !== null ? R.label('sleepQuality', String(e.sleepQuality)) : null,
+        text(e.goodThing)
       ]);
     });
     var wsDays = XLSX.utils.aoa_to_sheet(dayRows);
-    wsDays['!cols'] = fitColumns(dayRows, [12, 10, 10, 18, 10, 14, 22, 22, 24, 10, 16, 10, 22, 22, 22, 8, 22, 22], 48);
+    wsDays['!cols'] = fitColumns(dayRows, [12, 10, 10, 18, 10, 14, 22, 22, 24, 10, 16, 10, 22, 22, 22, 8, 22, 22, 10, 10, 10, 12, 24, 10, 10, 10, 24], 48);
     wsDays['!autofilter'] = {ref: 'A1:' + colLetter(dayHeader.length - 1) + dayRows.length};
     XLSX.utils.book_append_sheet(wb, wsDays, SHEET_DAYS);
 
@@ -189,12 +201,16 @@
     var bothA = both.reduce(function(a, e){ return a + e.actual; }, 0);
     var bothP = both.reduce(function(a, e){ return a + e.planned; }, 0);
     var compliance = both.length ? bothA / bothP : null;
+    function avgOf(field){
+      var vals = entries.map(function(e){ return e[field]; }).filter(function(v){ return v !== null && v !== undefined; });
+      return vals.length ? vals.reduce(function(a, v){ return a + v; }, 0) / vals.length : null;
+    }
 
     var projList = order.map(function(k){ return groups[k]; })
       .sort(function(a, b){ return b.hours - a.hours || a.name.localeCompare(b.name, 'pt-BR'); });
     var namedCount = order.filter(function(k){ return k !== '__sem_nome__'; }).length;
 
-    var PROJ_TABLE_START = 15;                // linha do cabeçalho "Projeto | Horas..."
+    var PROJ_TABLE_START = 18;                // linha do cabeçalho "Projeto | Horas..."
     var firstP = PROJ_TABLE_START + 1, lastP = PROJ_TABLE_START + projList.length;
     var projNamesRange = '$A$' + firstP + ':$A$' + lastP;
 
@@ -212,6 +228,9 @@
       ['Percentual de cumprimento', formula('IFERROR(SUMIFS(' + rng('C') + ',' + rng('C') + ',"<>",' + rng('B') + ',">0")/SUMIFS(' + rng('B') + ',' + rng('B') + ',">0",' + rng('C') + ',"<>"),"")', compliance, FMT.pct),
         'Horas realizadas ÷ planejadas, só nos dias com as duas informações.'],
       ['Projetos trabalhados', projList.length ? formula('SUMPRODUCT(--(' + projNamesRange + '<>"(sem nome)"))', namedCount, FMT.int) : num(0, FMT.int), 'Projetos distintos com registro (nomes antigos de projetos renomeados contam no projeto atual).'],
+      ['Ansiedade média (0 a 4)', formula('IFERROR(AVERAGE(' + rng('T') + '),"")', avgOf('anxiety'), FMT.avg), 'Só dias com a pergunta respondida. Quanto mais baixo, mais tranquilo.'],
+      ['Média de horas de sono', formula('IFERROR(AVERAGE(' + rng('X') + '),"")', avgOf('sleepHours'), FMT.hours), 'Só noites com horas informadas.'],
+      ['Qualidade média do sono (1 a 5)', formula('IFERROR(AVERAGE(' + rng('Y') + '),"")', avgOf('sleepQuality'), FMT.avg), 'Só noites com a qualidade avaliada.'],
       [],
       ['Horas por projeto'],
       ['Projeto', 'Horas', 'Dias com registro', '% das horas']

@@ -970,3 +970,48 @@ html.is-locked .lock-screen{
 .sp-sec .backup-actions{margin-top:12px;}
 .sp-sec .lock-settings{margin-top:0;padding-top:0;border-top:0;}
 @media (prefers-reduced-motion: reduce){ .settings-panel[open]{animation:none;} }
+
+/* =====================================================================
+   Checkout: respostas positivas, bem-estar e sono
+   ===================================================================== */
+.choice-row.is-scale,.choice-row.is-wide{display:flex;width:100%;max-width:560px;}
+.choice-row.is-scale .choice-btn,.choice-row.is-wide .choice-btn{flex:1;min-width:0;padding:9px 4px;white-space:nowrap;}
+.choice-row.is-scale .choice-btn{font-size:14.5px;}
+.conditional.plain{background:none;padding:0;margin-top:6px;gap:0;}
+.conditional.plain .field:first-child{margin-top:12px;}
+.celebrate{
+  margin:12px 0 0;padding:10px 14px;border-radius:var(--r-md);
+  background:var(--green-soft);color:var(--green);font-size:15px;font-weight:600;
+  animation:pm-pop .35s ease;
+}
+@keyframes pm-pop{from{transform:scale(.97);opacity:.4;}to{transform:none;opacity:1;}}
+.checkbox-item.is-nothing{grid-column:1 / -1;}
+.checkbox-item.is-nothing:has(input:checked){background:var(--green-soft);box-shadow:0 0 0 1.5px var(--green);color:var(--green);font-weight:600;}
+.checkbox-item.is-nothing input{accent-color:var(--green);}
+.sleep-row{margin-top:22px;padding-top:18px;border-top:.5px solid var(--hair);}
+.good-line{color:var(--green);font-weight:600;}
+@media (prefers-reduced-motion: reduce){ .celebrate{animation:none;} }
+.wellbeing-kpis{grid-template-columns:repeat(4,minmax(0,1fr));margin-bottom:18px;}
+.wellbeing-kpis .kpi-value{font-size:24px;}
+@media (max-width:720px){ .wellbeing-kpis{grid-template-columns:repeat(2,minmax(0,1fr));} }
+.celebrate-line{margin:0 0 14px;padding:10px 14px;border-radius:var(--r-md);background:var(--green-soft);color:var(--green);font-size:15px;}
+.celebrate-line strong{font-weight:700;}
+.tl-tag.good{background:#F1EDFF;color:var(--accent);}
+#wins-block .wins-stats{grid-template-columns:1fr 1fr;}
+@media (max-width:560px){ #wins-block .wins-stats{grid-template-columns:1fr;} }
+@media (max-width:560px){
+  /* listas de opções mais curtas no celular: duas colunas, itens compactos */
+  #distractions, #avoided-reasons, #regulation-actions{grid-template-columns:1fr 1fr;gap:6px;}
+  #distractions .checkbox-item, #avoided-reasons .checkbox-item, #regulation-actions .checkbox-item{
+    padding:10px 10px;font-size:14px;line-height:1.3;align-items:flex-start;gap:8px;
+  }
+  #distractions .checkbox-item input, #avoided-reasons .checkbox-item input, #regulation-actions .checkbox-item input{margin-top:1px;}
+  .choice-row.is-scale .choice-btn{font-size:13.5px;padding-left:2px;padding-right:2px;}
+}
+@media (max-width:370px){
+  .choice-row.is-scale .choice-btn{font-size:12.5px;}
+}
+.sleep-row .field label{font-size:15px;font-weight:600;color:var(--ink);}
+.sleep-row input{max-width:180px;}
+.sleep-row{grid-template-columns:1fr !important;}
+#insight-regulation:not(:empty){margin-top:22px;padding-top:20px;border-top:.5px solid var(--hair);}

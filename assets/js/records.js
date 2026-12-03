@@ -61,6 +61,10 @@
     var n = toNumber(v);
     return (n === null || n < 0 || n > 10) ? null : n;
   }
+  function toScale(v, min, max){
+    var n = toNumber(v);
+    return (n === null || n < min || n > max) ? null : n;
+  }
   function toText(v){
     return (v === null || v === undefined) ? '' : String(v).trim();
   }
@@ -94,18 +98,30 @@
     reflection: {
       muito_satisfeita:'Eu ficaria muito satisfeita', satisfeita:'Eu ficaria satisfeita',
       mudar:'Eu precisaria mudar algumas coisas', problema:'Eu teria um problema sério'
+    },
+    anxiety: {'0':'Nada', '1':'Pouco', '2':'Médio', '3':'Bastante', '4':'Muito'},
+    regulated: {sim:'Sim', parcial:'Em parte', nao:'Não'},
+    sleepQuality: {'1':'Péssimo', '2':'Ruim', '3':'Ok', '4':'Bom', '5':'Ótimo'},
+    regulationActions: {
+      respiracao:'Respiração', pausa:'Fiz uma pausa', movimento:'Me movimentei / caminhei',
+      conversa:'Conversei com alguém', musica:'Música', meditacao:'Meditação',
+      cuidado:'Comi, bebi água, descansei', outro:'Outro'
     }
   };
   var REFLECTION_ORDER = ['muito_satisfeita', 'satisfeita', 'mudar', 'problema'];
 
   function syncLabelsFromForm(){
     if(typeof document === 'undefined') return;
-    [['avoidedReasons', '#avoided-reasons input'], ['distractions', '#distractions input']].forEach(function(pair){
+    [['avoidedReasons', '#avoided-reasons input'], ['distractions', '#distractions input'], ['regulationActions', '#regulation-actions input']].forEach(function(pair){
       var inputs = document.querySelectorAll(pair[1]);
       for(var i = 0; i < inputs.length; i++){
         var text = (inputs[i].parentNode.textContent || '').trim();
         if(text) LABELS[pair[0]][inputs[i].value] = text;
       }
+    });
+    [['anxiety', '#anxiety-level [data-value]'], ['regulated', '#regulated [data-value]'], ['sleepQuality', '#sleep-quality [data-value]']].forEach(function(pair){
+      var btns = document.querySelectorAll(pair[1]);
+      for(var b = 0; b < btns.length; b++){ var t = (btns[b].textContent || '').trim(); if(t) LABELS[pair[0]][btns[b].dataset.value] = t; }
     });
     var refl = document.querySelectorAll('#reflection-scale [data-value]');
     for(var j = 0; j < refl.length; j++){
@@ -171,7 +187,17 @@
       tomorrowPriority: toText(e.tomorrowPriority),
       reflection: toText(e.reflectionScale),
       smallWin: toText(e.smallWin),
-      improvement: toText(e.improvement)
+      goodThing: toText(e.goodThing),
+      improvement: toText(e.improvement),
+      // "Evitei alguma tarefa?": checkouts antigos não têm a pergunta; se havia tarefa evitada, conta como "sim".
+      avoidedAny: toYesNo(e.avoidedAny) || ((toText(e.avoidedTask) || toYesNo(e.avoidedStarted) || toList(e.avoidedReasons).length) ? 'sim' : ''),
+      nothingDistracted: toList(e.distractions).indexOf('nada') !== -1,
+      anxiety: toScale(e.anxietyLevel, 0, 4),
+      regulated: ['sim', 'parcial', 'nao'].indexOf(toText(e.regulated)) !== -1 ? toText(e.regulated) : '',
+      regulationActions: toList(e.regulationActions),
+      regulationOther: toText(e.regulationOther),
+      sleepHours: (function(v){ var n = toHours(v); return n !== null && n <= 24 ? n : null; })(e.sleepHours),
+      sleepQuality: toScale(e.sleepQuality, 1, 5)
     };
   }
 

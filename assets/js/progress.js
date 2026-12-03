@@ -144,6 +144,30 @@
 
     // comportamento
     m.distractions = countValues(list, 'distractions', 'distractionsOther');
+    m.distractions.items = m.distractions.items.filter(function(it){ return it.value !== 'nada'; });  // "nada" é comemorado à parte
+
+    // bem-estar e sono (dias sem resposta ficam de fora das médias)
+    var anx = list.filter(function(e){ return e.anxiety !== null; });
+    var regAns = list.filter(function(e){ return e.anxiety !== null && e.anxiety > 0 && e.regulated; });
+    var slp = list.filter(function(e){ return e.sleepHours !== null; });
+    var sq = list.filter(function(e){ return e.sleepQuality !== null; });
+    m.well = {
+      anxDays: anx.length, anxAvg: anx.length ? sum(anx, function(e){ return e.anxiety; }) / anx.length : null,
+      calmDays: anx.filter(function(e){ return e.anxiety === 0; }).length,
+      regAnswered: regAns.length,
+      regSim: regAns.filter(function(e){ return e.regulated === 'sim'; }).length,
+      regParcial: regAns.filter(function(e){ return e.regulated === 'parcial'; }).length,
+      sleepDays: slp.length, sleepAvg: slp.length ? sum(slp, function(e){ return e.sleepHours; }) / slp.length : null,
+      sqDays: sq.length, sqAvg: sq.length ? sum(sq, function(e){ return e.sleepQuality; }) / sq.length : null,
+      actions: countValues(list.filter(function(e){ return e.anxiety === null || e.anxiety > 0; }), 'regulationActions', 'regulationOther')
+    };
+    // o lado bom
+    m.good = {
+      noAvoid: list.filter(function(e){ return e.avoidedAny === 'nao'; }).length,
+      avoidAnswered: list.filter(function(e){ return e.avoidedAny; }).length,
+      nothing: list.filter(function(e){ return e.nothingDistracted; }).length,
+      goodDays: list.filter(function(e){ return e.goodThing; }).length
+    };
     m.reasons = countValues(list, 'avoidedReasons', 'avoidedOther');
 
     var answeredAvoid = list.filter(function(e){ return e.avoidedStarted; });
@@ -188,7 +212,7 @@
     m.wins = {
       winDays: list.filter(function(e){ return e.smallWin; }).length,
       impDays: list.filter(function(e){ return e.improvement; }).length,
-      items: list.filter(function(e){ return e.smallWin || e.improvement; }).slice().reverse()
+      items: list.filter(function(e){ return e.smallWin || e.goodThing || e.improvement; }).slice().reverse()
     };
     return m;
   }
@@ -243,6 +267,12 @@
       s.bothActual = sum(both, function(e){ return e.actual; });
       s.bothPlanned = sum(both, function(e){ return e.planned; });
       s.productivity = both.length ? s.bothActual / s.bothPlanned : null;
+      var ax = s.entries.filter(function(e){ return e.anxiety !== null; });
+      var sh = s.entries.filter(function(e){ return e.sleepHours !== null; });
+      var sqq = s.entries.filter(function(e){ return e.sleepQuality !== null; });
+      s.anxiety = ax.length ? sum(ax, function(e){ return e.anxiety; }) / ax.length : null;
+      s.sleep = sh.length ? sum(sh, function(e){ return e.sleepHours; }) / sh.length : null;
+      s.sleepQ = sqq.length ? sum(sqq, function(e){ return e.sleepQuality; }) / sqq.length : null;
     });
     return {gran: gran, slots: slots};
   }
@@ -475,6 +505,7 @@
     var width = Math.max(260, probe.clientWidth || 320);
     var ts = buildSlots(m, width - 42);
     var slots = ts.slots;
+    renderWellbeing(m, ts);
     var granWord = ts.gran === 'day' ? 'dia' : ts.gran === 'week' ? 'semana' : 'mês';
     var slotNote = function(s){
       if(ts.gran === 'day') return s.n ? '' : 'Sem checkout';
@@ -564,6 +595,80 @@
     }
   }
 
+  function nearestLabel(group, avg, min, max){
+    var k = Math.max(min, Math.min(max, Math.round(avg)));
+    return R.label(group, String(k));
+  }
+  function renderWellbeing(m, ts){
+    var w = m.well, slots = ts.slots;
+    var granWord = ts.gran === 'day' ? 'dia' : ts.gran === 'week' ? 'semana' : 'mês';
+    var any = w.anxDays || w.sleepDays || w.sqDays;
+    $('wellbeing-empty').hidden = !!any;
+    $('wellbeing-body').hidden = !any;
+    if(!any) return;
+    var dash = '—';
+    $('wellbeing-kpis').innerHTML =
+      kpiTile('Ansiedade média', w.anxAvg === null ? dash : nearestLabel('anxiety', w.anxAvg, 0, 4),
+        w.anxAvg === null ? 'sem respostas' : fmtNum(w.anxAvg, 1) + ' de 4 · ' + days(w.calmDays) + ' sem ansiedade') +
+      kpiTile('Autorregulação', w.regAnswered ? (w.regSim + w.regParcial) + ' de ' + w.regAnswered : dash,
+        w.regAnswered ? 'dias com ansiedade em que consegui (' + w.regSim + ' sim, ' + w.regParcial + ' em parte)' : 'sem dias com ansiedade respondidos') +
+      kpiTile('Sono médio', w.sleepAvg === null ? dash : fmtHours(w.sleepAvg), w.sleepAvg === null ? 'sem respostas' : 'em ' + w.sleepDays + ' ' + plural(w.sleepDays, 'noite', 'noites')) +
+      kpiTile('Qualidade do sono', w.sqAvg === null ? dash : nearestLabel('sleepQuality', w.sqAvg, 1, 5),
+        w.sqAvg === null ? 'sem respostas' : fmtNum(w.sqAvg, 1) + ' de 5');
+
+    $('chart-anxiety-sub').textContent = (ts.gran === 'day' ? 'De 0 (nada) a 4 (muito) em cada dia' : 'Média por ' + granWord + ', de 0 (nada) a 4 (muito)') + '. Quanto mais baixo, mais tranquilo.';
+    if(!w.anxDays) chartEmpty($('chart-anxiety'), 'Nenhuma resposta sobre ansiedade neste período.');
+    else drawChart($('chart-anxiety'), {
+      type: 'line', slots: slots,
+      series: [{name: 'Ansiedade', color: COLOR.primary, values: slots.map(function(s){ return s.anxiety; })}],
+      ticks: [0, 1, 2, 3, 4], tickFmt: function(t){ return String(t); },
+      endLabel: function(v){ return fmtNum(v, 1); },
+      ariaLabel: 'Gráfico de linha do nível de ansiedade',
+      tip: function(i){ var s = slots[i];
+        return {title: s.title, rows: s.anxiety === null ? [{value: 'sem resposta'}] : [{color: COLOR.primary, value: nearestLabel('anxiety', s.anxiety, 0, 4), name: ts.gran === 'day' ? '' : '(média ' + fmtNum(s.anxiety, 1) + ')'}]}; },
+      table: {headers: [ts.gran === 'day' ? 'Data' : 'Período', 'Ansiedade (0 a 4)'], row: function(i){ return [slots[i].title, fmtNum(slots[i].anxiety, 1)]; }}
+    });
+
+    $('chart-sleep-sub').textContent = (ts.gran === 'day' ? 'Horas dormidas em cada noite' : 'Média de horas por noite em cada ' + granWord) +
+      (w.sleepAvg !== null ? '. Média do período: ' + fmtHours(w.sleepAvg) + '.' : '.');
+    if(!w.sleepDays) chartEmpty($('chart-sleep'), 'Nenhuma hora de sono registrada neste período.');
+    else {
+      var maxS = Math.max.apply(null, slots.map(function(s){ return s.sleep || 0; }).concat([8]));
+      drawChart($('chart-sleep'), {
+        type: 'columns', slots: slots,
+        series: [{name: 'Sono', color: COLOR.primary, values: slots.map(function(s){ return s.sleep; })}],
+        ticks: niceTicks(maxS, 4), tickFmt: function(t){ return fmtNum(t, 1) + 'h'; },
+        ariaLabel: 'Gráfico de colunas das horas de sono',
+        tip: function(i){ var s = slots[i]; return {title: s.title, rows: [{color: COLOR.primary, value: s.sleep === null ? '—' : fmtHours(s.sleep), name: 'de sono'}]}; },
+        table: {headers: [ts.gran === 'day' ? 'Data' : 'Período', 'Horas de sono'], row: function(i){ var s = slots[i]; return [s.title, s.sleep === null ? '—' : fmtHours(s.sleep)]; }}
+      });
+    }
+
+    $('chart-sleepq-sub').textContent = 'De 1 (péssimo) a 5 (ótimo)' + (ts.gran === 'day' ? '.' : ', média por ' + granWord + '.');
+    if(!w.sqDays) chartEmpty($('chart-sleepq'), 'Nenhuma avaliação do sono neste período.');
+    else drawChart($('chart-sleepq'), {
+      type: 'line', slots: slots,
+      series: [{name: 'Qualidade do sono', color: COLOR.primary, values: slots.map(function(s){ return s.sleepQ; })}],
+      ticks: [0, 1, 2, 3, 4, 5], tickFmt: function(t){ return t ? String(t) : ''; },
+      endLabel: function(v){ return fmtNum(v, 1); },
+      ariaLabel: 'Gráfico de linha da qualidade do sono',
+      tip: function(i){ var s = slots[i];
+        return {title: s.title, rows: s.sleepQ === null ? [{value: 'sem resposta'}] : [{color: COLOR.primary, value: nearestLabel('sleepQuality', s.sleepQ, 1, 5), name: ts.gran === 'day' ? '' : '(média ' + fmtNum(s.sleepQ, 1) + ')'}]}; },
+      table: {headers: [ts.gran === 'day' ? 'Data' : 'Período', 'Qualidade (1 a 5)'], row: function(i){ return [slots[i].title, fmtNum(slots[i].sleepQ, 1)]; }}
+    });
+
+    var act = w.actions;
+    var base = act.items.length ? Math.max.apply(null, act.items.map(function(i){ return i.count; })) : 0;
+    $('insight-regulation').innerHTML = act.items.length
+      ? block('O que mais me ajudou a me autorregular', 'Em quantos dias cada recurso foi usado.',
+          barList(act.items.map(function(it){ return {label: it.label, amount: it.count}; }), {base: base, track: false, value: function(it){ return days(it.amount); }}) +
+          (act.others.length ? '<p class="others-note"><strong>“Outro”:</strong> ' + act.others.slice(0, 6).map(esc).join(' · ') + '</p>' : ''))
+      : '';
+  }
+  function kpiTile(label, value, sub){
+    return '<div class="kpi"><span class="kpi-label">' + esc(label) + '</span><span class="kpi-value">' + esc(value) + '</span><span class="kpi-sub">' + esc(sub) + '</span></div>';
+  }
+
   // ---------- blocos HTML ----------
   function barList(items, opts){
     // opts: {base: número para 100% da barra, value: fn(item)->texto, note: fn(item)->texto, track: bool}
@@ -648,32 +753,17 @@
   }
 
   function renderBehavior(m){
-    $('insight-distractions').innerHTML = freqBlock(m.distractions, m.n, 'Distrações mais frequentes', 'Nenhuma distração marcada neste período.');
+    var g = m.good;
+    $('insight-distractions').innerHTML = (g.nothing ? '<p class="celebrate-line">Nada atrapalhou em <strong>' + days(g.nothing) + '</strong> :D</p>' : '') +
+      freqBlock(m.distractions, m.n, 'O que mais atrapalhou', g.nothing ? 'Nenhuma outra atrapalhação marcada neste período.' : 'Nenhuma atrapalhação marcada neste período.');
     $('insight-reasons').innerHTML = freqBlock(m.reasons, m.n, 'Por que a tarefa foi evitada', 'Nenhum motivo marcado neste período.');
 
     var a = m.avoided;
-    $('insight-avoided').innerHTML = block('Começou a tarefa evitada?',
+    $('insight-avoided').innerHTML = (g.noAvoid ? '<p class="celebrate-line">Não evitei nada em <strong>' + days(g.noAvoid) + '</strong> 🎉</p>' : '') + block('Começou a tarefa evitada?',
       a.answered ? 'Entre os dias em que a pergunta foi respondida.' : '',
       a.answered
         ? '<p class="big-line"><strong>' + a.started + ' de ' + days(a.answered) + '</strong> <span>(' + fmtPct(a.started / a.answered) + ')</span></p>' + meter(a.started, a.answered)
         : '<p class="empty-inline">Pergunta não respondida neste período.</p>');
-
-    var s = m.stalled;
-    var stalledBody;
-    if(!s.answered){
-      stalledBody = '<p class="empty-inline">Pergunta não respondida neste período.</p>';
-    } else {
-      stalledBody = '<p class="big-line"><strong>' + s.yes + ' de ' + days(s.answered) + '</strong> <span>(' + fmtPct(s.yes / s.answered) + ') com projeto parado</span></p>' + meter(s.yes, s.answered);
-      if(s.items.length){
-        stalledBody += '<ul class="stalled-list">' + s.items.slice(0, 5).map(function(it){
-          var meta = 'citado ' + it.count + (it.count === 1 ? ' vez' : ' vezes') +
-            (it.maxDays !== null ? ' · até ' + fmtNum(it.maxDays, 0) + ' ' + plural(it.maxDays, 'dia', 'dias') + ' sem avanço' : '');
-          return '<li><strong>' + esc(it.name) + '</strong><span class="stalled-meta">' + esc(meta) + '</span>' +
-            (it.lastReason ? '<span class="stalled-reason">Último motivo: ' + esc(it.lastReason) + '</span>' : '') + '</li>';
-        }).join('') + '</ul>';
-      }
-    }
-    $('insight-stalled').innerHTML = block('Projetos parados', s.answered ? 'Entre os dias em que a pergunta foi respondida.' : '', stalledBody);
 
     var r = m.reflection;
     $('insight-reflection').innerHTML = r.answered
@@ -687,9 +777,13 @@
 
   function renderWins(m){
     var w = m.wins;
+    var g = m.good;
+    function stat(n, text){ return '<div><p class="big-line"><strong>' + n + ' de ' + days(m.n) + '</strong> <span>' + text + '</span></p>' + meter(n, m.n) + '</div>'; }
     var html = '<div class="wins-stats">' +
-      '<div><p class="big-line"><strong>' + w.winDays + ' de ' + days(m.n) + '</strong> <span>com pequena vitória</span></p>' + meter(w.winDays, m.n) + '</div>' +
-      '<div><p class="big-line"><strong>' + w.impDays + ' de ' + days(m.n) + '</strong> <span>com melhoria para amanhã</span></p>' + meter(w.impDays, m.n) + '</div>' +
+      stat(w.winDays, 'com pequena vitória') +
+      stat(g.goodDays, 'com algo bom além do trabalho') +
+      stat(g.noAvoid, 'sem evitar nada') +
+      stat(g.nothing, 'sem nada atrapalhando') +
       '</div>';
     if(w.items.length){
       var LIMIT = 5;
@@ -697,6 +791,7 @@
       html += '<h3>Registros do período</h3><ol class="timeline">' + list.map(function(e){
         return '<li><span class="tl-date">' + esc(D.fmtBR(e.date)) + '</span>' +
           (e.smallWin ? '<p><span class="tl-tag win">Vitória</span>' + esc(e.smallWin) + '</p>' : '') +
+          (e.goodThing ? '<p><span class="tl-tag good">Coisa boa</span>' + esc(e.goodThing) + '</p>' : '') +
           (e.improvement ? '<p><span class="tl-tag imp">Melhoria</span>' + esc(e.improvement) + '</p>' : '') + '</li>';
       }).join('') + '</ol>';
       if(w.items.length > LIMIT){
@@ -704,7 +799,7 @@
           (state.showAllWins ? 'Mostrar menos' : 'Mostrar todos (' + w.items.length + ')') + '</button>';
       }
     } else {
-      html += '<p class="empty-inline">Nenhuma vitória ou melhoria registrada neste período.</p>';
+      html += '<p class="empty-inline">Nenhuma vitória, coisa boa ou melhoria registrada neste período.</p>';
     }
     $('wins-block').innerHTML = html;
     var btn = $('wins-toggle');

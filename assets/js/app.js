@@ -64,15 +64,44 @@
       btn.classList.add('selected');
       el.dataset.value = btn.dataset.value;
       if(onChange) onChange(btn.dataset.value);
+      // botões não disparam "input": avisa o rascunho automático
+      el.dispatchEvent(new Event('input', {bubbles:true}));
     });
   }
   setupChoiceGroup('avoided-started', function(val){
     document.getElementById('avoided-time-wrap').hidden = (val !== 'sim');
   });
-  setupChoiceGroup('stalled-project', function(val){
-    document.getElementById('stalled-fields').hidden = (val !== 'sim');
-  });
+  setupChoiceGroup('avoided-any', applyAvoidedAny);
+  setupChoiceGroup('anxiety-level', applyAnxiety);
+  setupChoiceGroup('regulated');
+  setupChoiceGroup('sleep-quality');
   setupChoiceGroup('reflection-scale');
+
+  // "Não evitei nada" esconde os detalhes e comemora; "Evitei, sim" mostra as perguntas.
+  function applyAvoidedAny(val){
+    document.getElementById('avoided-details').hidden = (val !== 'sim');
+    document.getElementById('avoided-celebrate').hidden = (val !== 'nao');
+  }
+  // As perguntas de autorregulação só aparecem quando houve alguma ansiedade.
+  function applyAnxiety(val){
+    document.getElementById('regulation-wrap').hidden = !(Number(val) > 0);
+  }
+  // "Nada me atrapalhou" exclui as outras opções (e vice-versa) e comemora.
+  function applyDistractionsNothing(){
+    var nothing = document.querySelector('#distractions input[data-exclusive]');
+    document.getElementById('distractions-celebrate').hidden = !(nothing && nothing.checked);
+  }
+  document.getElementById('distractions').addEventListener('change', function(e){
+    var t = e.target; if(!t || t.type !== 'checkbox') return;
+    var inputs = document.querySelectorAll('#distractions input');
+    if(t.checked && t.hasAttribute('data-exclusive')){
+      for(var i=0;i<inputs.length;i++) if(inputs[i] !== t && inputs[i].checked){ inputs[i].checked = false; }
+      var other = document.getElementById('distractions-other'); other.value = ''; other.hidden = true;
+    } else if(t.checked){
+      var n = document.querySelector('#distractions input[data-exclusive]'); if(n) n.checked = false;
+    }
+    applyDistractionsNothing();
+  });
 
   function selectChoice(id, value){
     var el = document.getElementById(id);
@@ -105,6 +134,7 @@
     for(var i=0;i<buttons.length;i++) buttons[i].classList.remove('selected');
     btn.classList.add('selected');
     ratingRow.dataset.value = btn.dataset.value;
+    ratingRow.dispatchEvent(new Event('input', {bubbles:true}));
   });
 
   // ---------- "outro" toggles ----------
@@ -142,6 +172,7 @@
   document.getElementById('add-project').addEventListener('click', function(){ addProjectRow(); });
 
   // ---------- collect / populate / reset ----------
+  var formBase = null;   // checkout carregado para edição (preserva campos que o formulário não mostra)
   function collectForm(){
     var rows = projectsList.querySelectorAll('.project-row');
     var projects = [];
@@ -157,30 +188,45 @@
     var distractions = [];
     var dChecks = document.querySelectorAll('#distractions input:checked');
     for(var k=0;k<dChecks.length;k++) distractions.push(dChecks[k].value);
+    var regulationActions = [];
+    var rChecks = document.querySelectorAll('#regulation-actions input:checked');
+    for(var m=0;m<rChecks.length;m++) regulationActions.push(rChecks[m].value);
 
-    return {
+    var avoidedAny = document.getElementById('avoided-any').dataset.value || '';
+    var avoidedDetails = avoidedAny !== 'nao';           // "não evitei nada": sem detalhes de tarefa evitada
+    var anxiety = document.getElementById('anxiety-level').dataset.value || '';
+    var hadAnxiety = Number(anxiety) > 0;
+
+    var data = {
       date: document.getElementById('entry-date').value || currentDate,
       hoursPlanned: document.getElementById('hours-planned').value,
       hoursActual: document.getElementById('hours-actual').value,
       projects: projects,
-      avoidedTask: document.getElementById('avoided-task').value,
-      avoidedStarted: document.getElementById('avoided-started').dataset.value || '',
-      avoidedTime: document.getElementById('avoided-time').value,
-      avoidedReasons: avoidedReasons,
-      avoidedOther: document.getElementById('avoided-other').value,
+      avoidedAny: avoidedAny,
+      avoidedTask: avoidedDetails ? document.getElementById('avoided-task').value : '',
+      avoidedStarted: avoidedDetails ? (document.getElementById('avoided-started').dataset.value || '') : '',
+      avoidedTime: avoidedDetails ? document.getElementById('avoided-time').value : '',
+      avoidedReasons: avoidedDetails ? avoidedReasons : [],
+      avoidedOther: avoidedDetails ? document.getElementById('avoided-other').value : '',
       distractions: distractions,
       distractionsOther: document.getElementById('distractions-other').value,
       delivered: document.getElementById('delivered').value,
-      stalledProject: document.getElementById('stalled-project').dataset.value || '',
-      stalledName: document.getElementById('stalled-name').value,
-      stalledDays: document.getElementById('stalled-days').value,
-      stalledReason: document.getElementById('stalled-reason').value,
+      anxietyLevel: anxiety,
+      regulated: hadAnxiety ? (document.getElementById('regulated').dataset.value || '') : '',
+      regulationActions: hadAnxiety ? regulationActions : [],
+      regulationOther: hadAnxiety ? document.getElementById('regulation-other').value : '',
+      sleepHours: document.getElementById('sleep-hours').value,
+      sleepQuality: document.getElementById('sleep-quality').dataset.value || '',
       tomorrowPriority: document.getElementById('tomorrow-priority').value,
       reflectionScale: document.getElementById('reflection-scale').dataset.value || '',
       dayRating: ratingRow.dataset.value || '',
       smallWin: document.getElementById('small-win').value,
+      goodThing: document.getElementById('good-thing').value,
       improvement: document.getElementById('improvement').value
     };
+    // Ao editar um checkout antigo, campos que o formulário não tem mais
+    // (ex.: "projeto parado") são mantidos como estavam.
+    return Object.assign({}, formBase || {}, data);
   }
 
   function resetForm(){
@@ -188,6 +234,8 @@
     document.getElementById('hours-actual').value = '';
     projectsList.innerHTML = '';
     addProjectRow();
+    clearChoice('avoided-any');
+    applyAvoidedAny('');
     document.getElementById('avoided-task').value = '';
     clearChoice('avoided-started');
     document.getElementById('avoided-time-wrap').hidden = true;
@@ -200,18 +248,24 @@
     for(var j=0;j<dInputs.length;j++) dInputs[j].checked = false;
     document.getElementById('distractions-other').value = '';
     document.getElementById('distractions-other').hidden = true;
+    applyDistractionsNothing();
     document.getElementById('delivered').value = '';
-    clearChoice('stalled-project');
-    document.getElementById('stalled-fields').hidden = true;
-    document.getElementById('stalled-name').value = '';
-    document.getElementById('stalled-days').value = '';
-    document.getElementById('stalled-reason').value = '';
+    clearChoice('anxiety-level');
+    applyAnxiety('');
+    clearChoice('regulated');
+    var rgInputs = document.querySelectorAll('#regulation-actions input');
+    for(var r2=0;r2<rgInputs.length;r2++) rgInputs[r2].checked = false;
+    document.getElementById('regulation-other').value = '';
+    document.getElementById('regulation-other').hidden = true;
+    document.getElementById('sleep-hours').value = '';
+    clearChoice('sleep-quality');
     document.getElementById('tomorrow-priority').value = '';
     clearChoice('reflection-scale');
     var ratingBtns = ratingRow.querySelectorAll('.rating-btn');
     for(var k=0;k<ratingBtns.length;k++) ratingBtns[k].classList.remove('selected');
     ratingRow.dataset.value = '';
     document.getElementById('small-win').value = '';
+    document.getElementById('good-thing').value = '';
     document.getElementById('improvement').value = '';
   }
 
@@ -224,6 +278,11 @@
     } else {
       addProjectRow();
     }
+    // Checkouts antigos não têm "avoidedAny": se havia tarefa evitada, vale "Evitei, sim".
+    var avoidedAny = entry.avoidedAny ||
+      ((entry.avoidedTask || entry.avoidedStarted || (entry.avoidedReasons || []).length) ? 'sim' : '');
+    selectChoice('avoided-any', avoidedAny);
+    applyAvoidedAny(avoidedAny);
     document.getElementById('avoided-task').value = entry.avoidedTask || '';
     selectChoice('avoided-started', entry.avoidedStarted);
     document.getElementById('avoided-time-wrap').hidden = (entry.avoidedStarted !== 'sim');
@@ -241,13 +300,21 @@
     var disOther = document.getElementById('distractions-other');
     disOther.value = entry.distractionsOther || '';
     disOther.hidden = distractions.indexOf('outro') === -1;
+    applyDistractionsNothing();
 
     document.getElementById('delivered').value = entry.delivered || '';
-    selectChoice('stalled-project', entry.stalledProject);
-    document.getElementById('stalled-fields').hidden = (entry.stalledProject !== 'sim');
-    document.getElementById('stalled-name').value = entry.stalledName || '';
-    document.getElementById('stalled-days').value = entry.stalledDays || '';
-    document.getElementById('stalled-reason').value = entry.stalledReason || '';
+    var anxiety = (entry.anxietyLevel === undefined || entry.anxietyLevel === null) ? '' : String(entry.anxietyLevel);
+    selectChoice('anxiety-level', anxiety);
+    applyAnxiety(anxiety);
+    selectChoice('regulated', entry.regulated || '');
+    var rgInputs = document.querySelectorAll('#regulation-actions input');
+    var regActions = entry.regulationActions || [];
+    for(var r2=0;r2<rgInputs.length;r2++) rgInputs[r2].checked = regActions.indexOf(rgInputs[r2].value) !== -1;
+    var regOther = document.getElementById('regulation-other');
+    regOther.value = entry.regulationOther || '';
+    regOther.hidden = regActions.indexOf('outro') === -1;
+    document.getElementById('sleep-hours').value = (entry.sleepHours === undefined || entry.sleepHours === null) ? '' : entry.sleepHours;
+    selectChoice('sleep-quality', (entry.sleepQuality === undefined || entry.sleepQuality === null) ? '' : String(entry.sleepQuality));
     document.getElementById('tomorrow-priority').value = entry.tomorrowPriority || '';
     selectChoice('reflection-scale', entry.reflectionScale);
     var ratingBtns = ratingRow.querySelectorAll('.rating-btn');
@@ -256,6 +323,7 @@
     }
     ratingRow.dataset.value = entry.dayRating || '';
     document.getElementById('small-win').value = entry.smallWin || '';
+    document.getElementById('good-thing').value = entry.goodThing || '';
     document.getElementById('improvement').value = entry.improvement || '';
   }
 
@@ -309,6 +377,7 @@
     var status = document.getElementById('load-status');
     status.textContent = 'Carregando...';
     var entry = await loadEntry(date);
+    formBase = (entry && typeof entry === 'object' && !Array.isArray(entry)) ? entry : null;
     if(entry){
       populateForm(entry);
       entryExists = true;
@@ -409,11 +478,23 @@
       }
     });
     if(projLines) out += '<ul class="proj-list">' + projLines + '</ul>';
-    if(e.avoidedTask) out += '<p><strong>Tarefa evitada:</strong> ' + escapeHtml(e.avoidedTask) + ' — ' + (e.avoidedStarted === 'sim' ? 'iniciada' : 'não iniciada') + '</p>';
     if(e.delivered) out += '<p><strong>Entregue:</strong> ' + escapeHtml(e.delivered) + '</p>';
+    if(e.avoidedAny === 'nao') out += '<p class="good-line">Não evitei nada 🎉</p>';
+    else if(e.avoidedTask) out += '<p><strong>Tarefa evitada:</strong> ' + escapeHtml(e.avoidedTask) + ' — ' + (e.avoidedStarted === 'sim' ? 'iniciada' : 'não iniciada') + '</p>';
+    if((e.distractions || []).indexOf('nada') !== -1) out += '<p class="good-line">Nada me atrapalhou :D</p>';
+    var hist = CheckoutRecords.normalize({date: e.date, raw: e});
+    var well = [];
+    if(hist.anxiety !== null) well.push('ansiedade: ' + CheckoutRecords.label('anxiety', String(hist.anxiety)).toLowerCase());
+    if(hist.regulated) well.push('me autorreguei: ' + CheckoutRecords.label('regulated', hist.regulated).toLowerCase() +
+      (hist.regulationActions.length ? ' (' + hist.regulationActions.map(function(v){ return v === 'outro' && hist.regulationOther ? hist.regulationOther : CheckoutRecords.label('regulationActions', v); }).join(', ').toLowerCase() + ')' : ''));
+    if(well.length) out += '<p><strong>Bem-estar:</strong> ' + escapeHtml(well.join(' · ')) + '</p>';
+    if(hist.sleepHours !== null || hist.sleepQuality !== null){
+      out += '<p><strong>Sono:</strong> ' + escapeHtml([hist.sleepHours !== null ? String(hist.sleepHours).replace('.', ',') + 'h' : '', hist.sleepQuality !== null ? CheckoutRecords.label('sleepQuality', String(hist.sleepQuality)).toLowerCase() : ''].filter(Boolean).join(' · ')) + '</p>';
+    }
     if(e.stalledProject === 'sim' && e.stalledName) out += '<p><strong>Projeto parado:</strong> ' + escapeHtml(e.stalledName) + ' (' + escapeHtml(e.stalledDays || '?') + ' dias)</p>';
     if(e.tomorrowPriority) out += '<p><strong>Prioridade seguinte:</strong> ' + escapeHtml(e.tomorrowPriority) + '</p>';
     if(e.smallWin) out += '<p><strong>Pequena vitória:</strong> ' + escapeHtml(e.smallWin) + '</p>';
+    if(e.goodThing) out += '<p><strong>Algo bom além do trabalho:</strong> ' + escapeHtml(e.goodThing) + '</p>';
     if(e.improvement) out += '<p><strong>Melhoria:</strong> ' + escapeHtml(e.improvement) + '</p>';
     return out;
   }

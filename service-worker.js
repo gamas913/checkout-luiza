@@ -1,5 +1,5 @@
-// v7: painel de Ajustes. v6: bloqueio com biometria (lock.js). v5: aba Projetos.
-const CACHE='checkout-luiza-v7';
+// v8: checkout com bem-estar e sono. v7: painel de Ajustes. v6: bloqueio. v5: aba Projetos.
+const CACHE='checkout-luiza-v8';
 const FILES=[
   './','./index.html','./assets/css/style.css','./assets/js/lock.js',
   './assets/js/records.js','./assets/js/projects.js','./assets/js/app.js','./assets/js/progress.js',
@@ -15,7 +15,7 @@ self.addEventListener('install',event=>{
 });
 
 self.addEventListener('activate',event=>{
-  // Apaga os caches das versões anteriores (checkout-luiza-v1 … v6).
+  // Apaga os caches das versões anteriores (checkout-luiza-v1 … v7).
   event.waitUntil(
     caches.keys()
       .then(keys=>Promise.all(keys.filter(key=>key!==CACHE).map(key=>caches.delete(key))))

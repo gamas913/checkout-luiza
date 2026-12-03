@@ -1,4 +1,4 @@
-# Checkout Diário – Luiza (PWA v7)
+# Checkout Diário – Luiza (PWA v8)
 
 Diário de produtividade pessoal que funciona no próprio aparelho, offline, instalável como aplicativo.
 Quatro áreas que usam os mesmos dados:
@@ -15,6 +15,38 @@ Quatro áreas que usam os mesmos dados:
 - Funciona offline depois da primeira abertura e avisa quando há uma versão nova.
 - Pode pedir a biometria do celular para abrir (v6).
 - Backup e bloqueio ficam no painel **Ajustes**, fora da tela inicial (v7).
+- Checkout revisado, olhando também para o que deu certo, com bem-estar e sono (v8).
+
+## Checkout do dia
+1. Planejamento × realidade (horas planejadas e realizadas).
+2. Projetos trabalhados (horas e o que avançou).
+3. O que foi entregue.
+4. **Evitei alguma tarefa hoje?** "Não evitei nada" é uma resposta, e é comemorada. Só com "Evitei, sim"
+   aparecem a tarefa, se consegui começar e os motivos (agora com "Ansiedade").
+5. **Algo me atrapalhou hoje?** Inclui "Nada me atrapalhou :D" (que desmarca as outras opções), "Ansiedade",
+   "Questão de saúde" e "Hiperfoco em algo fora do trabalho".
+6. **Como eu estive hoje?** Nível de ansiedade (de nada a muito); se houve ansiedade, se consegui me
+   autorregular e o que fiz; horas de sono e qualidade do sono.
+7. Prioridade absoluta de amanhã.
+8. Reflexão do dia, nota, pequena vitória, **algo bom que aconteceu além do trabalho** e melhoria para amanhã.
+
+A pergunta "Existe algum projeto parado?" saiu do checkout, porque a aba Projetos cuida disso. Checkouts antigos
+mantêm essa informação (no Histórico, no Excel e na página do projeto), e editar um dia antigo não a apaga.
+Tocar nos botões de escolha também salva o rascunho automático.
+
+## Aba Progresso
+- Filtros: últimos 7 dias, últimos 30 dias, este mês, mês anterior, todo o período e intervalo personalizado.
+- Visão geral: dias registrados, nota média, horas trabalhadas, média por dia, cumprimento do planejado e projetos.
+- Evolução: nota do dia, planejado × realizado e produtividade.
+- **Bem-estar e sono**: ansiedade média, dias em que consegui me autorregular, sono médio e qualidade do sono;
+  gráficos de ansiedade, horas de sono e qualidade do sono; o que mais ajudou a me autorregular.
+- Tempo por projeto.
+- Comportamento: o que mais atrapalhou, motivos para evitar tarefas e se a tarefa evitada foi iniciada,
+  com destaque para os dias em que nada atrapalhou e os dias sem evitar nada.
+- **O lado bom**: dias com pequena vitória, com algo bom além do trabalho, sem evitar nada e sem nada
+  atrapalhando, e a linha do tempo com vitórias, coisas boas e melhorias.
+
+Dias sem checkout, e perguntas deixadas em branco, ficam fora das médias: nunca contam como zero.
 
 ## Ajustes
 O botão **Ajustes**, no topo de todas as abas, abre um painel lateral (tela cheia no celular) com:
@@ -147,7 +179,7 @@ Os checkouts originais não são alterados.
 
 ## Planilha Excel
 `checkout-luiza-AAAA-MM-DD.xlsx`, sempre com todo o histórico:
-1. **Resumo diário** – uma linha por dia.
+1. **Resumo diário** – uma linha por dia (as colunas de bem-estar, sono e "algo bom" ficam no fim).
 2. **Projetos** – uma linha por projeto em cada dia; a coluna "Projeto no cadastro" traz o nome atual.
 3. **Indicadores** – resumo geral e horas por projeto (fórmulas ligadas às outras abas).
 4. **Cadastro de projetos** – status, prioridade, objetivo, critério, prazos, próxima ação, progresso, horas.
@@ -157,7 +189,7 @@ Os checkouts originais não são alterados.
 ## Estrutura
 ```
 index.html
-service-worker.js              cache offline (checkout-luiza-v7)
+service-worker.js              cache offline (checkout-luiza-v8)
 manifest.webmanifest
 assets/css/style.css
 assets/js/lock.js              bloqueio com biometria e código de acesso
